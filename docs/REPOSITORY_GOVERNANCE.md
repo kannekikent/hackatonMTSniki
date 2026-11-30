@@ -1,6 +1,6 @@
 # Командные права и защита main
 
-Владелец `kannekikent` только координирует и принимает результаты. A — `lit-kostyan`, B — `flidwsws`, C — `ezz`; все используют Codex. Разработчикам достаточно Write, административные права не требуются. При подготовке INIT-02 A и B имели Write, C получил приглашение Write; перед стартом проверить его принятие. CODEOWNERS для приглашённого участника может не работать до принятия приглашения.
+Владелец `kannekikent` только координирует и принимает результаты. A — `lit-kostyan`, B — `flidwsws`, C — `duckl1ngg`; все используют Codex. Разработчикам достаточно Write, административные права не требуются. Write всех трёх разработчиков подтверждён через GitHub API. Приглашения для назначенных разработчиков не требуются.
 
 ## Проверки PR
 `scripts/check_pr_role.py` сверяет фактического автора PR (`github.event.pull_request.user.login`) с ролью префикса: `a/`, `b/`, `c/`, `coord/`. Особая историческая ветка `chore/INIT-01-bootstrap` разрешена только координатору. `scripts/check_scope.py` затем проверяет изменённые пути, включая удаления и переносы. Данные события передаются только через env и кавычки; `pull_request_target` не используется, токены и секреты PR не нужны.
@@ -21,4 +21,4 @@ INIT-02 нельзя объединять автоматически. Друго
 
 Эквивалентные поля REST API `PUT /repos/kannekikent/hackatonMTSniki/branches/main/protection` после merge: `required_status_checks.strict=true`, context `contracts-and-scope`; `enforce_admins=true`; `required_pull_request_reviews.dismiss_stale_reviews=true`, `require_code_owner_reviews=false`, `required_approving_review_count=1`; `restrictions=null`; `required_conversation_resolution=true`; `allow_force_pushes=false`; `allow_deletions=false`. Не добавлять bypass grants. После применения подтвердить значения GET-запросом; в INIT-02 до merge этот PUT не выполняется.
 
-Milestone первого этапа — `Foundation — Days 1–2`, без due date до подтверждения даты дня 1. Первые Issues A01/B01/C01 назначаются соответствующим разработчикам; свои рабочие ветки они создают сами. Фактические остатки лимитов участники сообщают сами; 70% — только начальная оценка.
+Milestone первого этапа — `Foundation — Days 1–2`, дни 1–2 — 1–2 декабря 2026 года, срок milestone — 2 декабря. Первые Issues A01/B01/C01 назначаются соответствующим разработчикам; свои рабочие ветки они создают сами. Фактические остатки лимитов участники сообщают сами; 70% — только начальная оценка.

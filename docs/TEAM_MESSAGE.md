@@ -1,5 +1,5 @@
 # Сообщение команде
-Стартуем кейс МТС: три разработчика, все используют Codex, 14 календарных дней. Репозиторий: https://github.com/kannekikent/hackatonMTSniki. Владелец `kannekikent` только координирует и принимает результаты, не программирует. A — `lit-kostyan`, Agent Core; B — `flidwsws`, Full Stack & Infrastructure; C — `ezz`, Data Science & Benchmark.
+Стартуем кейс МТС: три разработчика, все используют Codex, 14 календарных дней, с 1 по 14 декабря 2026 года. Репозиторий: https://github.com/kannekikent/hackatonMTSniki. Владелец `kannekikent` только координирует и принимает результаты, не программирует. A — `lit-kostyan`, Agent Core; B — `flidwsws`, Full Stack & Infrastructure; C — `duckl1ngg`, Data Science & Benchmark.
 
 Каждому своя директория и короткие PR в main. Архитектура и контракты в docs/, инструкции по ролям в docs/tasks/A.md, B.md, C.md. После назначения начинаем только A01/B01/C01; свои первые ветки создаём сами. Все три разработчика используют локальные файлы, терминал, тесты и Git через Codex. До выбора runtime и проверки API не начинаем весь проект. Используем официальный бесплатный API GigaChat после проверки условий; ключи только локально. Никаких изменений чужих файлов без согласования.
 

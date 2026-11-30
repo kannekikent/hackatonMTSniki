@@ -35,7 +35,7 @@ class PrRoleTests(unittest.TestCase):
 
     def test_bootstrap_exception_is_coordinator_only(self):
         self.assertEqual(assigned_role('kannekikent', 'chore/INIT-01-bootstrap'), 'coord')
-        for author in ('lit-kostyan', 'flidwsws', 'ezz', 'outsider'):
+        for author in ('lit-kostyan', 'flidwsws', 'duckl1ngg', 'outsider'):
             with self.subTest(author=author):
                 with self.assertRaises(ValueError):
                     assigned_role(author, 'chore/INIT-01-bootstrap')
@@ -44,6 +44,7 @@ class PrRoleTests(unittest.TestCase):
         script = Path(__file__).resolve().parents[1] / 'scripts/check_pr_role.py'
         for author, branch, expected_code, output in (
                 ('flidwsws', 'b/B01-platform', 0, 'b\n'),
+                ('duckl1ngg', 'c/C01-data', 0, 'c\n'),
                 ('lit-kostyan', 'coord/task', 1, ''),
                 ('outsider', 'a/$(echo injected)', 1, '')):
             with self.subTest(author=author, branch=branch):

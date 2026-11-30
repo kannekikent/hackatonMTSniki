@@ -5,7 +5,7 @@ import sys
 ROLE_AUTHORS = {
     'a': 'lit-kostyan',
     'b': 'flidwsws',
-    'c': 'ezz',
+    'c': 'duckl1ngg',
     'coord': 'kannekikent',
 }
 

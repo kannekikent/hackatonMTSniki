@@ -1,6 +1,6 @@
 # Git и координация
 
-14 календарных дней. A — `lit-kostyan`, Agent Core; B — `flidwsws`, Full Stack & Infrastructure; C — `ezz`, Data Science & Benchmark. Все три разработчика используют Codex. Владелец `kannekikent` только координирует и принимает результаты. Файл ответственности — `.github/CODEOWNERS`, действует для main после merge INIT-02. Общие технические изменения готовятся отдельным координационным PR по поручению владельца, которому не требуется самому программировать.
+14 календарных дней, с 1 по 14 декабря 2026 года. A — `lit-kostyan`, Agent Core; B — `flidwsws`, Full Stack & Infrastructure; C — `duckl1ngg`, Data Science & Benchmark. Все три разработчика используют Codex. Владелец `kannekikent` только координирует и принимает результаты. Файл ответственности — `.github/CODEOWNERS`, действует для main после merge INIT-02. Общие технические изменения готовятся отдельным координационным PR по поручению владельца, которому не требуется самому программировать.
 
 Используем trunk-based: `main` — интеграционная рабочая ветка, стабильные демонстрации отмечаются тегами `demo-v0.1`, `v1.0-mvp`. Отдельную develop не ведём: меньше двойных merge и расхождений. Ветви `a/A01-gigachat`, `b/B01-platform`, `c/C01-data`, `coord/I01-contracts`. Один Issue — одна ветка — один PR.
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | A — @lit-kostyan | agent_core/ | только внутри agent_core/ |
 | B — @flidwsws | backend/, frontend/, infrastructure/ | внутри этих папок |
-| C — @ezz | data_platform/, benchmark/ | внутри этих папок |
+| C — @duckl1ngg | data_platform/, benchmark/ | внутри этих папок |
 | Координатор — @kannekikent | остальные пути | общие контракты, CI, документация |
 
 Команды (пример A):

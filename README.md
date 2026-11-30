@@ -1,7 +1,7 @@
 # MTS Digital ML Team — стартовый репозиторий
 
 Репозиторий: https://github.com/kannekikent/hackatonMTSniki (исходное название: hackatonMTSniki).
-Версия архитектуры 0.1. Это проверяемый стартовый комплект, не готовый MVP. Срок — 14 календарных дней. A — `lit-kostyan`, Agent Core; B — `flidwsws`, Full Stack & Infrastructure; C — `ezz`, Data Science & Benchmark. Все три разработчика используют Codex. Владелец `kannekikent` координирует и принимает результаты, не участвует в программировании.
+Версия архитектуры 0.1. Это проверяемый стартовый комплект, не готовый MVP. Срок — 14 календарных дней, с 1 по 14 декабря 2026 года. A — `lit-kostyan`, Agent Core; B — `flidwsws`, Full Stack & Infrastructure; C — `duckl1ngg`, Data Science & Benchmark. Все три разработчика используют Codex. Владелец `kannekikent` координирует и принимает результаты, не участвует в программировании.
 
 ## Начало работы
 1. Владелец читает `docs/BOOTSTRAP.md`, проверяет публикацию стартового комплекта в существующем репозитории и вручную настраивает командную работу.
