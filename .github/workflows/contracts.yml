@@ -15,19 +15,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Check PR author and branch role
+        id: pr-role
+        if: github.event_name == 'pull_request'
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: |
+          role="$(python scripts/check_pr_role.py --author "$PR_AUTHOR" --branch "$HEAD_BRANCH")"
+          printf 'role=%s\n' "$role" >> "$GITHUB_OUTPUT"
       - run: python -m unittest discover -s tests -v
       - name: Scope check
         if: github.event_name == 'pull_request'
         env:
-          HEAD_BRANCH: ${{ github.head_ref }}
+          PR_ROLE: ${{ steps.pr-role.outputs.role }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          case "$HEAD_BRANCH" in
-            a/*) role=a ;;
-            b/*) role=b ;;
-            c/*) role=c ;;
-            coord/*|chore/INIT-01-bootstrap) role=coord ;;
-            *) echo "Unsupported branch prefix for scope check"; exit 1 ;;
-          esac
-          python scripts/check_scope.py --role "$role" --base "$BASE_SHA" --head "$HEAD_SHA"
+          python scripts/check_scope.py --role "$PR_ROLE" --base "$BASE_SHA" --head "$HEAD_SHA"
