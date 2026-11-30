@@ -1,0 +1,35 @@
+{
+  "task": {
+    "task_id": "00000000-0000-4000-8000-000000000001",
+    "title": "Проверить пропуски",
+    "description": "Найти долю пропусков в рекламных событиях и написать воспроизводимый анализ.",
+    "project_id": "ads-analytics",
+    "allowed_paths": [
+      "src/",
+      "reports/"
+    ],
+    "acceptance": [
+      "Отчёт и код анализа",
+      "Обязательные проверки проходят"
+    ]
+  },
+  "event": {
+    "kind": "plan",
+    "message": "Проверить схему и пропуски",
+    "data": {
+      "steps": [
+        "read schema",
+        "analyze",
+        "test"
+      ]
+    }
+  },
+  "outcome": {
+    "succeeded": true,
+    "role": "analyst",
+    "receipt_id": "example-only",
+    "report_path": "reports/report.md",
+    "metrics": {},
+    "error": null
+  }
+}

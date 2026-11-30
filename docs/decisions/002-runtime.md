@@ -1,0 +1,2 @@
+# ADR-002 — runtime (pending)
+Кандидат 1: LangGraph + langchain-gigachat. Кандидат 2: OpenHands SDK + gpt2giga. A01 заполняет таблицу: версии, модели из get_models, tool call, continuation, sandbox, code/test success, latency, usage, license, setup effort. Координатор выбирает ровно один. Если оба не прошли — минимальный явный tool-loop на официальном SDK, после согласования. Нельзя выдавать mock за рабочий API. Условия Freemium и разрешение хакатона должны быть подтверждены.

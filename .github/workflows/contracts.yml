@@ -1,0 +1,33 @@
+name: Starter checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  contracts-and-scope:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s tests -v
+      - name: Scope check
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          case "$HEAD_BRANCH" in
+            a/*) role=a ;;
+            b/*) role=b ;;
+            c/*) role=c ;;
+            coord/*|chore/INIT-01-bootstrap) role=coord ;;
+            *) echo "Unsupported branch prefix for scope check"; exit 1 ;;
+          esac
+          python scripts/check_scope.py --role "$role" --base "$BASE_SHA" --head "$HEAD_SHA"

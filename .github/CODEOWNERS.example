@@ -1,0 +1,8 @@
+# Rename to CODEOWNERS after replacing placeholders with actual GitHub users.
+* @COORDINATOR
+/agent_core/ @DEV_A
+/backend/ @DEV_B
+/frontend/ @DEV_B
+/infrastructure/ @DEV_B
+/data_platform/ @DEV_C
+/benchmark/ @DEV_C
