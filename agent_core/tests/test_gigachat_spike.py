@@ -5,7 +5,7 @@ import unittest
 from types import SimpleNamespace
 
 from agent_core.spikes.gigachat_loop import SpikeError, run
-from agent_core.spikes.gigachat_smoke import diagnose, verify_script
+from agent_core.spikes.gigachat_smoke import diagnose, parse_json_object, verify_script
 
 
 class Message(SimpleNamespace):
@@ -23,6 +23,19 @@ def response(text="", name=None, arguments=None):
 
 
 class SpikeTests(unittest.TestCase):
+    def test_observed_live_lambda_script(self):
+        verify_script(json.dumps({
+            "marker": "A01_OK",
+            "script": "{'count_missing': lambda values: sum(1 for x in values if x is None)}",
+        }))
+
+    def test_observed_live_continuation_with_open_markdown_fence(self):
+        self.assertEqual(parse_json_object('```json\n{\n  "missing": 2\n}',
+                                           "invalid_continuation"), {"missing": 2})
+        for content in ('```json\n{"missing":', '```json\n{"missing":2}\nexplanation'):
+            with self.subTest(content=content), self.assertRaisesRegex(SpikeError, "malformed_json"):
+                parse_json_object(content, "invalid_continuation")
+
     def test_diagnostics_redacts_secrets_before_truncation(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

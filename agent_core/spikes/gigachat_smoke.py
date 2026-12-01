@@ -57,8 +57,11 @@ def parse_json_object(message, error_code):
         raise SpikeError(f"{error_code}: empty_response")
     text = message.strip()
     lines = text.splitlines()
-    if len(lines) >= 3 and lines[0].lower() in ("```json", "```") and lines[-1] == "```":
-        text = "\n".join(lines[1:-1])
+    if len(lines) >= 2 and lines[0].lower() in ("```json", "```"):
+        lines = lines[1:]
+        if lines[-1] == "```":
+            lines = lines[:-1]
+        text = "\n".join(lines)
     try:
         payload = json.loads(text)
     except ValueError:
@@ -79,7 +82,8 @@ def verify_script(message):
         tree = ast.parse(script)
     except (ValueError, SyntaxError):
         raise SpikeError("invalid_script_json: invalid_python_syntax") from None
-    if not any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) for node in tree.body):
+    if not any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+               for node in ast.walk(tree)):
         raise SpikeError("invalid_script_json: missing_python_function")
 
 
