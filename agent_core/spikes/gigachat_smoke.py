@@ -114,16 +114,24 @@ def main():
                     {"role": "system", "content":
                      'Return one valid JSON object only. Use exactly the keys '
                      '"marker" and "script". The marker must be "A01_OK". '
-                     'The script must be a JSON string containing Python source, '
-                     'with newlines escaped as \\n. Do not include explanations.'},
+                     'The script must be a JSON string containing a single-line '
+                     'Python function definition. Do not use code fences, newline '
+                     'escapes or explanations.'},
                     {"role": "user", "content":
-                     'Write a short Python function count_missing(values) that '
-                     'returns the number of None elements in values.'},
+                     'Write count_missing(values) as a single-line Python '
+                     'function with its return statement on the same line. '
+                     'It must return the number of None elements in values.'},
                 ],
                 "temperature": 0,
             })).choices[0].message.content
-            verify_script(message)
-            emit({"event": "validated_text_script_json"})
+            script_ok = True
+            try:
+                verify_script(message)
+            except SpikeError as error:
+                script_ok = False
+                emit({"event": "script_validation", "ok": False, "error": str(error)})
+            else:
+                emit({"event": "validated_text_script_json"})
             answer = run(
                 "Call count_missing with values [10,-1,3,-1,7]. After seeing "
                 'the result, return only JSON with integer key "missing".',
@@ -133,6 +141,7 @@ def main():
             if continuation != {"missing": 2}:
                 raise SpikeError("unexpected_continuation")
             emit({"event": "validated_continuation", "missing": 2})
+            return 0 if script_ok else 1
     except SpikeError as error:
         emit({"error": str(error)})
         return 1
