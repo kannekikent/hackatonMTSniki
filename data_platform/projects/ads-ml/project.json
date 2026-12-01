@@ -1,0 +1,60 @@
+{
+  "spec_version": "1.0",
+  "status": "design_only",
+  "project_id": "ads-ml",
+  "role": "ml_engineer",
+  "implementation_stage": "C03",
+  "inputs": [
+    "data/train_features.csv",
+    "data/train_labels.csv",
+    "data/validation_features.csv",
+    "data/validation_labels.csv",
+    "data/test_features.csv"
+  ],
+  "allowed_paths": [
+    "src/",
+    "artifacts/",
+    "reports/"
+  ],
+  "protected_paths": [
+    "README.md",
+    "data/",
+    "schemas/",
+    "tests/",
+    ".git/",
+    "pyproject.toml",
+    "requirements.lock"
+  ],
+  "planned_files": [
+    "README.md",
+    "src/features.py",
+    "src/train.py",
+    "src/predict.py",
+    "data/train_features.csv",
+    "data/train_labels.csv",
+    "data/validation_features.csv",
+    "data/validation_labels.csv",
+    "data/test_features.csv",
+    "schemas/ctr_policy.json",
+    "tests/test_features.py"
+  ],
+  "expected_artifacts": [
+    "artifacts/predictions.csv",
+    "artifacts/feature_manifest.json",
+    "reports/report.md",
+    "reports/metrics.json"
+  ],
+  "agent_actions": [
+    "Use pre-impression allowlist features",
+    "Fit preprocessing and models on train only",
+    "Tune with validation only",
+    "Run fixed sandbox train/predict entrypoints",
+    "Write predictions and experiment report"
+  ],
+  "independent_checks": [
+    "Independent ROC-AUC and log loss on heldout labels",
+    "Exact prediction ID coverage and finite probabilities in [0,1]",
+    "Train-only transforms, time embargo, no target fields",
+    "Compare frozen constant and logistic baselines; no self-score acceptance"
+  ]
+}

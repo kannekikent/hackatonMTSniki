@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "fixture": "smoke.json",
+  "seed": 20261201,
+  "sha256": "2f47666738ba861ca3033db9ce9195807f663d4ebb5ba5b0c6f198f9c6f793b5",
+  "table_rows": {
+    "campaigns": 3,
+    "clicks": 6,
+    "events": 121,
+    "impressions": 120,
+    "rtb_requests": 132,
+    "users": 12
+  },
+  "split_rows": {
+    "train": 80,
+    "validation": 20,
+    "test": 20
+  }
+}

@@ -1,0 +1,3604 @@
+{
+  "observed_until": "2026-11-11T00:00:00.000Z",
+  "schema_version": "1.0",
+  "seed": 20261201,
+  "tables": {
+    "campaigns": [
+      {
+        "budget_micros": 1000000000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category": "games",
+        "ends_at": "2026-11-11T00:00:00.000Z",
+        "starts_at": "2026-11-01T00:00:00.000Z"
+      },
+      {
+        "budget_micros": 1000000000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category": "shopping",
+        "ends_at": "2026-11-11T00:00:00.000Z",
+        "starts_at": "2026-11-01T00:00:00.000Z"
+      },
+      {
+        "budget_micros": 1000000000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category": "travel",
+        "ends_at": "2026-11-11T00:00:00.000Z",
+        "starts_at": "2026-11-01T00:00:00.000Z"
+      }
+    ],
+    "clicks": [
+      {
+        "click_id": "107d4a01-e91a-5c6f-bc35-4010b63b8509",
+        "clicked_at": "2026-11-08T03:40:11.000Z",
+        "impression_id": "acad6f22-be51-5188-9b2b-c9cf1cde664e"
+      },
+      {
+        "click_id": "142f94f2-e158-55c9-998d-52f9f1113746",
+        "clicked_at": "2026-11-04T19:41:46.000Z",
+        "impression_id": "ff7088af-dec5-55df-ae3c-06ffcf2686d0"
+      },
+      {
+        "click_id": "32bda19b-e454-590e-bd46-968f4eaf1259",
+        "clicked_at": "2026-11-04T09:02:50.000Z",
+        "impression_id": "6a975cf1-85c2-5704-85cb-51496e6f3206"
+      },
+      {
+        "click_id": "7d6d0db3-3674-5d65-a26e-08fc0b1dae49",
+        "clicked_at": "2026-11-06T12:33:11.000Z",
+        "impression_id": "56bad64a-fc27-52cb-9864-65fca56dc1c7"
+      },
+      {
+        "click_id": "892846e2-c706-5fed-b391-5d552c1d339d",
+        "clicked_at": "2026-11-02T13:06:42.000Z",
+        "impression_id": "b5250977-c8e2-5a79-bfcf-3cb9b16a2078"
+      },
+      {
+        "click_id": "ea8e6fa8-4ab9-5391-a790-76228d04443d",
+        "clicked_at": "2026-11-06T00:32:35.000Z",
+        "impression_id": "e9d21739-5c38-5fcc-b04d-54df03c1729f"
+      }
+    ],
+    "events": [
+      {
+        "event_id": "00d3cb20-5c44-5c10-ba34-53fa42422a0f",
+        "event_type": "view",
+        "impression_id": "b60eb261-5b7a-50f9-b30d-639c9750cadb",
+        "occurred_at": "2026-11-01T04:05:01.000Z"
+      },
+      {
+        "event_id": "04490396-4698-5062-8a54-eeb36486a873",
+        "event_type": "view",
+        "impression_id": "dfec12dd-95c9-52b8-a3ff-c8e7fa03290d",
+        "occurred_at": "2026-11-01T11:05:01.000Z"
+      },
+      {
+        "event_id": "04d4b629-211f-5ab9-8eb7-a838bd599a56",
+        "event_type": "view",
+        "impression_id": "71e9560d-2b0e-57bc-9a38-cd85fa1111d5",
+        "occurred_at": "2026-11-03T02:05:01.000Z"
+      },
+      {
+        "event_id": "0652ba04-ae33-5e95-908e-a00113c034bc",
+        "event_type": "view",
+        "impression_id": "11a2cbc7-3ca3-56ea-8535-e10bcdd2c659",
+        "occurred_at": "2026-11-04T07:05:01.000Z"
+      },
+      {
+        "event_id": "06e2fc41-754e-52a2-81b1-257f956deb3b",
+        "event_type": "view",
+        "impression_id": "a8a93467-504f-56fc-ba75-739fdba4941f",
+        "occurred_at": "2026-11-02T14:05:01.000Z"
+      },
+      {
+        "event_id": "07d4c630-f12b-5521-a21a-5c05f1d8784b",
+        "event_type": "view",
+        "impression_id": "33fad0ff-520d-52ee-8102-a00a40adc29b",
+        "occurred_at": "2026-11-08T02:05:01.000Z"
+      },
+      {
+        "event_id": "08657b5e-976c-5917-a06c-7dfb59efeb2b",
+        "event_type": "view",
+        "impression_id": "fdb984f7-f4db-56fd-a0ec-df33c8476b48",
+        "occurred_at": "2026-11-03T14:05:01.000Z"
+      },
+      {
+        "event_id": "0b60563b-b63d-581c-88bb-6cddb13223d2",
+        "event_type": "view",
+        "impression_id": "3ca0bff6-3db9-5a9e-ad8c-4c9491836966",
+        "occurred_at": "2026-11-04T09:05:01.000Z"
+      },
+      {
+        "event_id": "0b69eee5-3d8e-5175-8f1e-8ddb074e988b",
+        "event_type": "view",
+        "impression_id": "f2f32cb9-8583-5de3-9729-27a5d2d2f39d",
+        "occurred_at": "2026-11-02T17:05:01.000Z"
+      },
+      {
+        "event_id": "0e09bb55-e9b9-5d10-b487-949b1dd32e8d",
+        "event_type": "view",
+        "impression_id": "9e12ec1c-b683-531b-be79-4b9d70b440d3",
+        "occurred_at": "2026-11-06T03:05:01.000Z"
+      },
+      {
+        "event_id": "114b750e-8c17-571b-9900-996abdd644e8",
+        "event_type": "view",
+        "impression_id": "c4c27ca9-2858-58a1-9b9b-f9558cf2653a",
+        "occurred_at": "2026-11-04T16:05:01.000Z"
+      },
+      {
+        "event_id": "14f9b00e-aeee-5598-bfce-b2250cec3f32",
+        "event_type": "view",
+        "impression_id": "54d10d46-36c6-5952-ad76-a747f52b3170",
+        "occurred_at": "2026-11-08T07:05:01.000Z"
+      },
+      {
+        "event_id": "1bc9f253-ed9f-5f38-8f50-c7e9b974d492",
+        "event_type": "view",
+        "impression_id": "b5250977-c8e2-5a79-bfcf-3cb9b16a2078",
+        "occurred_at": "2026-11-02T13:05:01.000Z"
+      },
+      {
+        "event_id": "1c80e476-a4c7-58c4-8ce3-b6aafd257a50",
+        "event_type": "view",
+        "impression_id": "fef98f3d-23f2-59a7-831e-413a0923ff24",
+        "occurred_at": "2026-11-02T18:05:01.000Z"
+      },
+      {
+        "event_id": "1da33a9f-41ae-5ebe-a4de-4c6e60675508",
+        "event_type": "view",
+        "impression_id": "986fc2f7-4982-5fee-9832-61a13e1beabd",
+        "occurred_at": "2026-11-02T11:05:01.000Z"
+      },
+      {
+        "event_id": "209e2df9-ffa2-5302-b798-77a90ba367ac",
+        "event_type": "view",
+        "impression_id": "2507734d-160a-560f-8d5b-381f835f3e20",
+        "occurred_at": "2026-11-01T02:05:01.000Z"
+      },
+      {
+        "event_id": "22d3810a-0bea-5028-9db5-664019e141b3",
+        "event_type": "view",
+        "impression_id": "e2505254-0a1c-5848-8cfa-d5afbcc34fc3",
+        "occurred_at": "2026-11-06T14:05:01.000Z"
+      },
+      {
+        "event_id": "2584e3ec-57b4-572b-a4ba-249eaab51775",
+        "event_type": "view",
+        "impression_id": "f6b41a60-d183-5fc0-a546-e8a5164c382f",
+        "occurred_at": "2026-11-08T01:05:01.000Z"
+      },
+      {
+        "event_id": "26169074-62ea-5ab0-942d-d7925a562e16",
+        "event_type": "view",
+        "impression_id": "c71ec8dc-d7dd-5b91-9e11-a897cd21b3ca",
+        "occurred_at": "2026-11-06T13:05:01.000Z"
+      },
+      {
+        "event_id": "28c5fca6-4ef3-510d-a150-2955c0dbd653",
+        "event_type": "view",
+        "impression_id": "c8637d92-2c37-531d-aaee-329aa33977f6",
+        "occurred_at": "2026-11-03T10:05:01.000Z"
+      },
+      {
+        "event_id": "29d24cd6-ab3b-50af-8e52-250abb2ecd86",
+        "event_type": "view",
+        "impression_id": "3e576c75-95cd-5f46-8ee7-11ddcf2d9dac",
+        "occurred_at": "2026-11-06T04:05:01.000Z"
+      },
+      {
+        "event_id": "2c006710-77ca-592c-abcb-55b34b77a932",
+        "event_type": "view",
+        "impression_id": "d890346f-6fdc-52a6-a4a5-451f85a11d6e",
+        "occurred_at": "2026-11-08T08:05:01.000Z"
+      },
+      {
+        "event_id": "35738e96-fa67-5735-84ec-710f225fcc0a",
+        "event_type": "view",
+        "impression_id": "7bfaa3ed-a98c-5bd6-bfa4-8ad6d8900dcc",
+        "occurred_at": "2026-11-02T08:05:01.000Z"
+      },
+      {
+        "event_id": "3918aa13-22bd-5369-a7ae-0d27e0614fca",
+        "event_type": "view",
+        "impression_id": "10c4e48f-d422-509c-9a05-7c41ac2b0e61",
+        "occurred_at": "2026-11-08T06:05:01.000Z"
+      },
+      {
+        "event_id": "393634e0-9d1e-5b21-ae52-a3174bbce186",
+        "event_type": "view",
+        "impression_id": "10ccdd6a-1a12-5fec-9cf6-d0fb6b1f0153",
+        "occurred_at": "2026-11-06T01:05:01.000Z"
+      },
+      {
+        "event_id": "39ce6d90-a04a-5207-be97-88dd1911b7e3",
+        "event_type": "view",
+        "impression_id": "81957a20-58c8-55a4-9fc6-696efa9cb557",
+        "occurred_at": "2026-11-04T10:05:01.000Z"
+      },
+      {
+        "event_id": "39d32f92-aa2c-5b41-a9d7-3c9c8158718b",
+        "event_type": "view",
+        "impression_id": "c310dc24-5f12-5f5d-aac2-5024c074ca1c",
+        "occurred_at": "2026-11-04T13:05:01.000Z"
+      },
+      {
+        "event_id": "3af3f2dc-8197-5ac3-9063-64a8a757b737",
+        "event_type": "view",
+        "impression_id": "44164dd8-807c-55a9-9c37-86b7b6705bf7",
+        "occurred_at": "2026-11-08T19:05:01.000Z"
+      },
+      {
+        "event_id": "3eb3c100-937a-50e6-8ca9-41d2baf7e829",
+        "event_type": "view",
+        "impression_id": "4acbf24a-a1b3-59c6-b542-d83e82786b0b",
+        "occurred_at": "2026-11-03T00:05:01.000Z"
+      },
+      {
+        "event_id": "46f2d325-d682-51ff-9d4b-110044e9422a",
+        "event_type": "view",
+        "impression_id": "948aa079-ef22-5bcb-be99-30bb6dddadfe",
+        "occurred_at": "2026-11-04T04:05:01.000Z"
+      },
+      {
+        "event_id": "47f234ef-9573-5d88-a956-230de10c8fea",
+        "event_type": "view",
+        "impression_id": "93203c6b-3e1f-53c2-8968-8c1580f2791a",
+        "occurred_at": "2026-11-01T10:05:01.000Z"
+      },
+      {
+        "event_id": "49c8c31b-5908-559b-b309-3da250fca469",
+        "event_type": "view",
+        "impression_id": "5cf8181a-619a-5a6d-81cc-b313317ad6bf",
+        "occurred_at": "2026-11-06T05:05:01.000Z"
+      },
+      {
+        "event_id": "4cece144-0ed2-5d42-9d2f-468be4b22d8d",
+        "event_type": "view",
+        "impression_id": "274a0cca-f879-5704-a02c-42968d70a8a7",
+        "occurred_at": "2026-11-02T03:05:01.000Z"
+      },
+      {
+        "event_id": "4d569d73-1616-5fff-a398-b76be955696c",
+        "event_type": "view",
+        "impression_id": "63804e89-bca3-5165-ae11-b48f9ddf7264",
+        "occurred_at": "2026-11-02T10:05:01.000Z"
+      },
+      {
+        "event_id": "505e66d3-6217-5f6b-8f82-88186c5da62c",
+        "event_type": "view",
+        "impression_id": "7c65734d-7dc4-5907-87a3-d1ed4d8c204b",
+        "occurred_at": "2026-11-03T12:05:01.000Z"
+      },
+      {
+        "event_id": "5216a5b7-0d9b-5c5b-a518-40726385841c",
+        "event_type": "view",
+        "impression_id": "dd0270d5-f882-563d-b425-cf56bd3d57ef",
+        "occurred_at": "2026-11-04T05:05:01.000Z"
+      },
+      {
+        "event_id": "5550773c-fa35-5b91-a3d6-7e308ce0e436",
+        "event_type": "view",
+        "impression_id": "626aa981-bf46-5781-a000-84419d3e3051",
+        "occurred_at": "2026-11-01T18:05:01.000Z"
+      },
+      {
+        "event_id": "556c9f25-fca3-5229-a4f6-7e39ae3a886c",
+        "event_type": "view",
+        "impression_id": "9660355f-d477-5afe-81b5-dae92db931b5",
+        "occurred_at": "2026-11-08T11:05:01.000Z"
+      },
+      {
+        "event_id": "55a40e37-891b-56e7-950f-3b78656a3086",
+        "event_type": "view",
+        "impression_id": "4bcd2660-7f54-5544-b2e3-b9c10279a0cc",
+        "occurred_at": "2026-11-01T15:05:01.000Z"
+      },
+      {
+        "event_id": "57e01a11-75b7-5fb2-b20c-54bd044161f2",
+        "event_type": "view",
+        "impression_id": "270bb5f4-ec3e-5974-9a5c-4974abf51bd8",
+        "occurred_at": "2026-11-02T06:05:01.000Z"
+      },
+      {
+        "event_id": "5ac007e7-5c1f-55eb-bd7c-38473f7981e0",
+        "event_type": "view",
+        "impression_id": "d3119671-0454-520b-be1d-a8517e7470c0",
+        "occurred_at": "2026-11-08T09:05:01.000Z"
+      },
+      {
+        "event_id": "5e04f114-211e-5225-99ed-21709600ad96",
+        "event_type": "view",
+        "impression_id": "2850e43c-f467-5734-8512-9acead2d29f7",
+        "occurred_at": "2026-11-01T19:05:01.000Z"
+      },
+      {
+        "event_id": "5fee3c15-b94f-5d16-8ebb-442dc9e11900",
+        "event_type": "view",
+        "impression_id": "c24f9701-438c-5e6b-9f29-ec1bb3e51168",
+        "occurred_at": "2026-11-01T07:05:01.000Z"
+      },
+      {
+        "event_id": "649aac29-405c-5a8d-8dca-5f36839edb49",
+        "event_type": "view",
+        "impression_id": "d6f7099e-1785-52f9-99b5-ba5d8d634817",
+        "occurred_at": "2026-11-06T16:05:01.000Z"
+      },
+      {
+        "event_id": "64afe639-9b15-50e1-8735-42c65108b127",
+        "event_type": "view",
+        "impression_id": "6a975cf1-85c2-5704-85cb-51496e6f3206",
+        "occurred_at": "2026-11-04T08:05:01.000Z"
+      },
+      {
+        "event_id": "700d7d82-f3e2-5c26-b6e7-bd091873c88c",
+        "event_type": "view",
+        "impression_id": "7b069e39-0f5c-5ddc-9624-a49440c03bf9",
+        "occurred_at": "2026-11-03T19:05:01.000Z"
+      },
+      {
+        "event_id": "716fef20-7513-533d-89d5-df017cae06cc",
+        "event_type": "view",
+        "impression_id": "0dbd563f-8ebf-52c3-8864-b03a33a3c232",
+        "occurred_at": "2026-11-03T16:05:01.000Z"
+      },
+      {
+        "event_id": "73cbdaae-79a8-5501-a694-ec44bf45ccd7",
+        "event_type": "view",
+        "impression_id": "9580da78-e981-5526-baeb-577481484281",
+        "occurred_at": "2026-11-02T00:05:01.000Z"
+      },
+      {
+        "event_id": "7500ebaa-12e3-5efa-aba8-8b6fdf2aa0ad",
+        "event_type": "view",
+        "impression_id": "16ddd9b7-63d7-5299-98c4-e00a7c22d6a2",
+        "occurred_at": "2026-11-04T17:05:01.000Z"
+      },
+      {
+        "event_id": "7f708831-56f0-5140-8cbf-9ef16408203e",
+        "event_type": "view",
+        "impression_id": "499909ea-f891-522a-8aaa-14e4bec9d20b",
+        "occurred_at": "2026-11-04T01:05:01.000Z"
+      },
+      {
+        "event_id": "8337a960-3210-5cfb-a56d-5b6a5ccccc75",
+        "event_type": "view",
+        "impression_id": "f5d7425a-b2a0-5cf7-8c75-0fe3c719f4ae",
+        "occurred_at": "2026-11-02T05:05:01.000Z"
+      },
+      {
+        "event_id": "83d95e82-0298-5a6e-b48e-3479c95c687e",
+        "event_type": "view",
+        "impression_id": "05e75dc7-1466-5265-bdfd-153ba8c642c6",
+        "occurred_at": "2026-11-03T18:05:01.000Z"
+      },
+      {
+        "event_id": "84e0eb69-62cd-516b-b454-436ddc85b33f",
+        "event_type": "view",
+        "impression_id": "c373a562-a6b1-55bd-bc65-059a1f374acf",
+        "occurred_at": "2026-11-01T09:05:01.000Z"
+      },
+      {
+        "event_id": "87470797-36a4-5519-bd7f-32ff674d8f1e",
+        "event_type": "view",
+        "impression_id": "a3f691ab-4513-55bf-8d97-47558865b9a8",
+        "occurred_at": "2026-11-08T12:05:01.000Z"
+      },
+      {
+        "event_id": "8895a1ac-f088-5c00-aac1-1ef73c8d9814",
+        "event_type": "view",
+        "impression_id": "31e7b0d7-b84a-5b08-ae5f-c38b0d88cd0e",
+        "occurred_at": "2026-11-01T05:05:01.000Z"
+      },
+      {
+        "event_id": "8ceb7659-c504-5154-ac9c-6aaf2350aae1",
+        "event_type": "view",
+        "impression_id": "1abd7546-1861-5eba-b5bf-7f3b9e44ae95",
+        "occurred_at": "2026-11-08T10:05:01.000Z"
+      },
+      {
+        "event_id": "8d05d957-21bf-53d1-8340-18f7267252c4",
+        "event_type": "view",
+        "impression_id": "921cea0d-0ec2-5542-a6a8-7449c9d8bf8b",
+        "occurred_at": "2026-11-06T18:05:01.000Z"
+      },
+      {
+        "event_id": "8e7ad8ef-7292-578e-b800-297d15aed2ef",
+        "event_type": "view",
+        "impression_id": "bca27d73-b9d7-51a4-b074-75ec534a04e0",
+        "occurred_at": "2026-11-06T17:05:01.000Z"
+      },
+      {
+        "event_id": "9192c4ab-3dfb-53ec-98d6-77c3d8dd828c",
+        "event_type": "view",
+        "impression_id": "9a5f2037-5945-5a68-b512-63f69bf5c8f4",
+        "occurred_at": "2026-11-03T03:05:01.000Z"
+      },
+      {
+        "event_id": "9534210b-bbb9-5fac-9b52-6726080bc12e",
+        "event_type": "view",
+        "impression_id": "7b1000be-42da-53f9-b20c-7581920f1193",
+        "occurred_at": "2026-11-03T01:05:01.000Z"
+      },
+      {
+        "event_id": "957b395b-971e-5eb2-919e-a64a78abfaa3",
+        "event_type": "view",
+        "impression_id": "09e22b6b-935e-5c8a-ba29-1fc831925a80",
+        "occurred_at": "2026-11-06T07:05:01.000Z"
+      },
+      {
+        "event_id": "95c0df7d-6f14-5b4a-952b-41b21fe24671",
+        "event_type": "view",
+        "impression_id": "7e8d6bfb-1137-5593-bb63-c0f1f4928607",
+        "occurred_at": "2026-11-02T04:05:01.000Z"
+      },
+      {
+        "event_id": "95c2891b-1d1b-5ce4-9d73-eded1d3d6901",
+        "event_type": "view",
+        "impression_id": "22310308-a932-51e6-a7b1-71b16f5cc31b",
+        "occurred_at": "2026-11-01T03:05:01.000Z"
+      },
+      {
+        "event_id": "97e57de6-bc70-591e-bfa5-aa66043ee720",
+        "event_type": "view",
+        "impression_id": "acad6f22-be51-5188-9b2b-c9cf1cde664e",
+        "occurred_at": "2026-11-08T03:05:01.000Z"
+      },
+      {
+        "event_id": "9cbc5903-a06c-53c8-85fd-0235002f1078",
+        "event_type": "view",
+        "impression_id": "38ffb6db-a436-5522-8400-0fa6b353dcac",
+        "occurred_at": "2026-11-03T17:05:01.000Z"
+      },
+      {
+        "event_id": "9cfdd183-aedc-5d90-9258-909312149229",
+        "event_type": "view",
+        "impression_id": "3bc0afd8-e574-5011-ba41-8bcb966e97c0",
+        "occurred_at": "2026-11-02T01:05:01.000Z"
+      },
+      {
+        "event_id": "9dc00083-564e-5bdd-93da-93a613e566c5",
+        "event_type": "view",
+        "impression_id": "d8123cef-9488-5c43-a2a0-32a85f168e96",
+        "occurred_at": "2026-11-03T08:05:01.000Z"
+      },
+      {
+        "event_id": "9e635cf4-8aad-54d6-ab78-006892c84ec7",
+        "event_type": "view",
+        "impression_id": "dca11286-05f2-5b90-8d94-7eed95c859be",
+        "occurred_at": "2026-11-01T00:05:01.000Z"
+      },
+      {
+        "event_id": "9fdda91c-49ca-54de-b83f-fafe90598bd7",
+        "event_type": "view",
+        "impression_id": "26a1f82d-9114-5ae5-8ea7-ceb445d9e800",
+        "occurred_at": "2026-11-08T00:05:01.000Z"
+      },
+      {
+        "event_id": "9ffca0da-e06d-5b2d-bb3e-f182148070e4",
+        "event_type": "view",
+        "impression_id": "e47c4a1d-0746-511b-8ac6-e81cf39e6b06",
+        "occurred_at": "2026-11-03T07:05:01.000Z"
+      },
+      {
+        "event_id": "a0dfc9b9-f983-54a3-a374-671bfc90e4b1",
+        "event_type": "view",
+        "impression_id": "9e226a6d-d743-54ab-99a2-7509d29557d4",
+        "occurred_at": "2026-11-03T05:05:01.000Z"
+      },
+      {
+        "event_id": "a3d0cd8f-2512-5065-83ca-860bd1639eee",
+        "event_type": "view",
+        "impression_id": "60659f0f-b190-5507-a4b3-9851450e63da",
+        "occurred_at": "2026-11-06T19:05:01.000Z"
+      },
+      {
+        "event_id": "a4b40a74-4349-5402-987b-3d513d26c7b7",
+        "event_type": "view",
+        "impression_id": "75946129-da95-5205-aebf-66b2095b632c",
+        "occurred_at": "2026-11-04T12:05:01.000Z"
+      },
+      {
+        "event_id": "a4d880e5-903a-5be5-98c5-5214f47e1843",
+        "event_type": "view",
+        "impression_id": "5feac7e7-2edd-58e5-8cab-e82e7242d0dc",
+        "occurred_at": "2026-11-06T06:05:01.000Z"
+      },
+      {
+        "event_id": "a6f65d0b-13ea-5dac-bc37-cdc541cd4d8b",
+        "event_type": "view",
+        "impression_id": "76c655e8-79fb-527f-972f-485615ad8d10",
+        "occurred_at": "2026-11-03T06:05:01.000Z"
+      },
+      {
+        "event_id": "a9779a10-b3a0-58fa-b0b1-148f9af978fd",
+        "event_type": "view",
+        "impression_id": "29155917-e70a-5fb8-9a33-a144335d1e98",
+        "occurred_at": "2026-11-06T11:05:01.000Z"
+      },
+      {
+        "event_id": "ac70d8c9-fbf6-56ff-9a83-af0d04213a79",
+        "event_type": "view",
+        "impression_id": "0fb300c9-4246-5fd8-ab38-dde3bf6ee1e8",
+        "occurred_at": "2026-11-08T18:05:01.000Z"
+      },
+      {
+        "event_id": "acea8d26-04d4-5f6e-a7b4-bae3be973f2a",
+        "event_type": "view",
+        "impression_id": "6cf761b9-5ccc-5f92-ad66-153aefa6c90c",
+        "occurred_at": "2026-11-08T13:05:01.000Z"
+      },
+      {
+        "event_id": "ad2975d6-71c5-5fe7-8d1d-10580772fb53",
+        "event_type": "view",
+        "impression_id": "68ed9354-8be0-557f-9bd5-5b6a7adc90b9",
+        "occurred_at": "2026-11-08T14:05:01.000Z"
+      },
+      {
+        "event_id": "b094e1b3-92cc-5cc7-bbf5-82fdf6f71dfc",
+        "event_type": "view",
+        "impression_id": "3490b174-ef1f-50f1-8102-065d3db85f0c",
+        "occurred_at": "2026-11-01T14:05:01.000Z"
+      },
+      {
+        "event_id": "b0d2e7b8-8036-519a-95b1-4c124dd25239",
+        "event_type": "view",
+        "impression_id": "1125f51a-89f4-5f0f-b2ac-05459c7b4463",
+        "occurred_at": "2026-11-01T06:05:01.000Z"
+      },
+      {
+        "event_id": "b48b982b-18f9-5dbc-8093-7b7715de77a3",
+        "event_type": "view",
+        "impression_id": "e06a1f2b-aa33-533b-9438-2e17f7d4af11",
+        "occurred_at": "2026-11-01T13:05:01.000Z"
+      },
+      {
+        "event_id": "b74b360e-953b-56ac-b88a-25a56f4ff178",
+        "event_type": "view",
+        "impression_id": "3b24b89c-f7f4-5c1b-ba59-ee4f00272a63",
+        "occurred_at": "2026-11-01T01:05:01.000Z"
+      },
+      {
+        "event_id": "b8cddb65-092e-59b1-9da0-745c9dab8386",
+        "event_type": "view",
+        "impression_id": "90892181-75ab-5bba-88dc-090968c90be7",
+        "occurred_at": "2026-11-02T07:05:01.000Z"
+      },
+      {
+        "event_id": "b96ba755-c602-5d16-b79b-58259a8356a4",
+        "event_type": "view",
+        "impression_id": "ff7088af-dec5-55df-ae3c-06ffcf2686d0",
+        "occurred_at": "2026-11-04T19:05:01.000Z"
+      },
+      {
+        "event_id": "bbd0d41b-b909-5912-9bac-36f0659225f3",
+        "event_type": "view",
+        "impression_id": "209ea184-543d-5145-a2e1-87e9db07f7df",
+        "occurred_at": "2026-11-02T19:05:01.000Z"
+      },
+      {
+        "event_id": "bd7cd073-d6b0-59d3-ac5d-e059f2a64df0",
+        "event_type": "view",
+        "impression_id": "17a7738b-5c02-584e-b509-d19a9f130238",
+        "occurred_at": "2026-11-02T15:05:01.000Z"
+      },
+      {
+        "event_id": "c17e70ec-14b0-5900-9286-a5d6a7f62726",
+        "event_type": "view",
+        "impression_id": "1f5c6a97-9b7b-57e1-91f1-43b2bacdb5f3",
+        "occurred_at": "2026-11-04T11:05:01.000Z"
+      },
+      {
+        "event_id": "c30ff3bb-2930-5543-963b-41a7f2195694",
+        "event_type": "view",
+        "impression_id": "5b3b2564-3839-5ba3-991b-3c5709e4e6ba",
+        "occurred_at": "2026-11-02T16:05:01.000Z"
+      },
+      {
+        "event_id": "c5e359d5-bc2f-55aa-b042-bdd81db67b42",
+        "event_type": "view",
+        "impression_id": "046c340b-a408-5546-a0c1-68b14bcb9b84",
+        "occurred_at": "2026-11-04T18:05:01.000Z"
+      },
+      {
+        "event_id": "c82b5f57-a95a-5cc3-a0d6-7729664bf2bf",
+        "event_type": "view",
+        "impression_id": "8f8d3a24-cb1b-543e-82c9-4f29759faacb",
+        "occurred_at": "2026-11-03T13:05:01.000Z"
+      },
+      {
+        "event_id": "c8a9c91d-5cd9-524e-b413-d57afced9b53",
+        "event_type": "view",
+        "impression_id": "0f294e17-19b1-5936-83b9-678b3c795dc3",
+        "occurred_at": "2026-11-03T15:05:01.000Z"
+      },
+      {
+        "event_id": "cc297064-27fc-51f9-bb5c-f30c6c27337d",
+        "event_type": "view",
+        "impression_id": "adf9153d-d3b3-5977-a03f-7d57a5cea3b7",
+        "occurred_at": "2026-11-01T17:05:01.000Z"
+      },
+      {
+        "event_id": "cc57dec6-1768-518f-83be-f6742215e041",
+        "event_type": "view",
+        "impression_id": "a44f4738-600a-5fde-8f41-7d5b379bcc3c",
+        "occurred_at": "2026-11-01T08:05:01.000Z"
+      },
+      {
+        "event_id": "cd9f42cb-4ab0-57e9-b0db-3c67c9e23a14",
+        "event_type": "view",
+        "impression_id": "56bad64a-fc27-52cb-9864-65fca56dc1c7",
+        "occurred_at": "2026-11-06T12:05:01.000Z"
+      },
+      {
+        "event_id": "d0197257-8134-585c-8485-1ea788aacdc3",
+        "event_type": "view",
+        "impression_id": "010611a5-1ba9-5e28-bd8c-f3c1bcf9fd56",
+        "occurred_at": "2026-11-01T16:05:01.000Z"
+      },
+      {
+        "event_id": "d2db0e96-76e6-5b9a-84b5-e851304bd3a7",
+        "event_type": "view",
+        "impression_id": "f0567472-10b9-53a9-a3a8-ed2f08cba491",
+        "occurred_at": "2026-11-08T04:05:01.000Z"
+      },
+      {
+        "event_id": "d600b50c-24d2-5dad-877d-300bda405d31",
+        "event_type": "view",
+        "impression_id": "71c99f81-2ceb-5f4b-b35b-059ca96d1b26",
+        "occurred_at": "2026-11-04T06:05:01.000Z"
+      },
+      {
+        "event_id": "d7231d64-8833-5b9e-b5f5-38f80394172c",
+        "event_type": "view",
+        "impression_id": "318a7d26-5149-5303-aabf-58a30b13da50",
+        "occurred_at": "2026-11-04T14:05:01.000Z"
+      },
+      {
+        "event_id": "d87d3282-0ded-5579-a93c-28dd3042f506",
+        "event_type": "view",
+        "impression_id": "11203033-45fe-5fd9-a47f-10654bf4dc11",
+        "occurred_at": "2026-11-08T16:05:01.000Z"
+      },
+      {
+        "event_id": "d981268e-c3a1-581c-8687-48bd749a454b",
+        "event_type": "view",
+        "impression_id": "da6bc7bc-28ea-5056-986c-5cee98b2cb27",
+        "occurred_at": "2026-11-08T17:05:01.000Z"
+      },
+      {
+        "event_id": "dada1c4b-888b-5be6-a005-690316ba7f3d",
+        "event_type": "view",
+        "impression_id": "f3e7240e-1a12-5ed8-86fe-ff19108e9304",
+        "occurred_at": "2026-11-04T15:05:01.000Z"
+      },
+      {
+        "event_id": "dec862b1-1552-5821-87e9-2919acd7dd70",
+        "event_type": "conversion",
+        "impression_id": "e9d21739-5c38-5fcc-b04d-54df03c1729f",
+        "occurred_at": "2026-11-06T01:32:35.000Z"
+      },
+      {
+        "event_id": "e2641eaf-219f-5742-94d6-7c19ca473fa2",
+        "event_type": "view",
+        "impression_id": "ee3deeff-22dc-5045-b595-4002a5a3fff3",
+        "occurred_at": "2026-11-04T00:05:01.000Z"
+      },
+      {
+        "event_id": "e543df73-8d82-5799-b8fa-1fecdbf0154c",
+        "event_type": "view",
+        "impression_id": "7a4ea386-928d-5a09-867a-4b33a0c3461e",
+        "occurred_at": "2026-11-03T04:05:01.000Z"
+      },
+      {
+        "event_id": "e6cc41d1-4731-5e18-a7d9-fd17162816c1",
+        "event_type": "view",
+        "impression_id": "d1a3c0be-f10a-5685-9c78-dff780c0622d",
+        "occurred_at": "2026-11-06T15:05:01.000Z"
+      },
+      {
+        "event_id": "e6fa2871-8aab-5e2b-9adc-3e8b2ac7643b",
+        "event_type": "view",
+        "impression_id": "dde9ce11-ed6d-5d52-8d14-55e765a72fce",
+        "occurred_at": "2026-11-02T09:05:01.000Z"
+      },
+      {
+        "event_id": "e7aa8ea2-6b27-51c2-b696-1979d5bee0fb",
+        "event_type": "view",
+        "impression_id": "c003b3ef-013d-5916-9bf3-bf9c299eab80",
+        "occurred_at": "2026-11-03T11:05:01.000Z"
+      },
+      {
+        "event_id": "ea828891-4b64-5430-846c-2e62a457a920",
+        "event_type": "view",
+        "impression_id": "0522fff3-7c16-5d66-88d3-5b19b39c7487",
+        "occurred_at": "2026-11-04T03:05:01.000Z"
+      },
+      {
+        "event_id": "f0a2d860-079e-5a99-a06c-9a4fce47a75b",
+        "event_type": "view",
+        "impression_id": "9cdd4ff5-e7dc-53b1-aa3f-143edcb09e8d",
+        "occurred_at": "2026-11-02T12:05:01.000Z"
+      },
+      {
+        "event_id": "f1311f14-32ed-549b-9246-bb8e56c3ca67",
+        "event_type": "view",
+        "impression_id": "f1c5d8b2-e684-552d-8ddb-982e00ce6431",
+        "occurred_at": "2026-11-06T10:05:01.000Z"
+      },
+      {
+        "event_id": "f24f7a2f-ea11-551a-8f64-8310a740fa29",
+        "event_type": "view",
+        "impression_id": "c6e41c2f-fe3e-5d3c-a537-cee1a2c382eb",
+        "occurred_at": "2026-11-06T09:05:01.000Z"
+      },
+      {
+        "event_id": "f30e0833-b00d-530a-96cf-e74c1d9b5678",
+        "event_type": "view",
+        "impression_id": "e2f4554d-6458-5d4d-8e03-aaa5bb702765",
+        "occurred_at": "2026-11-08T15:05:01.000Z"
+      },
+      {
+        "event_id": "f749ab8b-b737-5b74-80d4-631c74ee8102",
+        "event_type": "view",
+        "impression_id": "bc2c091f-2700-587c-bd8a-17266a689cc6",
+        "occurred_at": "2026-11-02T02:05:01.000Z"
+      },
+      {
+        "event_id": "fb7852f5-d9f7-510a-b0a4-6bc8de163ce0",
+        "event_type": "view",
+        "impression_id": "7c2c5018-3ece-5d3a-92b9-04efa98d2aa8",
+        "occurred_at": "2026-11-06T02:05:01.000Z"
+      },
+      {
+        "event_id": "fbbcff99-faf4-5c94-bd24-cbc677fcce7b",
+        "event_type": "view",
+        "impression_id": "8b1ae430-c514-5508-8fc6-b3dbf73ef131",
+        "occurred_at": "2026-11-04T02:05:01.000Z"
+      },
+      {
+        "event_id": "fcb651f6-c674-5f39-aed9-af26c8c54491",
+        "event_type": "view",
+        "impression_id": "d5156326-4d6a-5c6a-ba2e-bc28fcc58bce",
+        "occurred_at": "2026-11-08T05:05:01.000Z"
+      },
+      {
+        "event_id": "fd68a21c-3d6c-5b94-8310-9df55dc65d9e",
+        "event_type": "view",
+        "impression_id": "e9d21739-5c38-5fcc-b04d-54df03c1729f",
+        "occurred_at": "2026-11-06T00:05:01.000Z"
+      },
+      {
+        "event_id": "fd827773-558d-5833-8648-50077433d626",
+        "event_type": "view",
+        "impression_id": "15953f10-460a-5cb8-b5c1-7d5be6b85dff",
+        "occurred_at": "2026-11-06T08:05:01.000Z"
+      },
+      {
+        "event_id": "fe307daf-edeb-5c5f-8bc6-5f180809a1cf",
+        "event_type": "view",
+        "impression_id": "47a755fe-0225-5aeb-b834-7ab486df0ff2",
+        "occurred_at": "2026-11-03T09:05:01.000Z"
+      },
+      {
+        "event_id": "ffae4f6c-49e1-5ffe-86c5-31acb40ea430",
+        "event_type": "view",
+        "impression_id": "3bcdaa81-e332-5308-a669-ae49f0473c91",
+        "occurred_at": "2026-11-01T12:05:01.000Z"
+      }
+    ],
+    "impressions": [
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "010611a5-1ba9-5e28-bd8c-f3c1bcf9fd56",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "57157898-f674-587d-8c77-7c954fa558f9",
+        "shown_at": "2026-11-01T16:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "046c340b-a408-5546-a0c1-68b14bcb9b84",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "be27f4f3-f14a-56f9-a4d3-7278abcd9d94",
+        "shown_at": "2026-11-04T18:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "0522fff3-7c16-5d66-88d3-5b19b39c7487",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "3be6e185-45cc-5614-8647-80f7febecb9c",
+        "shown_at": "2026-11-04T03:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "05e75dc7-1466-5265-bdfd-153ba8c642c6",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "590b744f-c475-591f-8820-735ce76ab4b2",
+        "shown_at": "2026-11-03T18:05:00.000Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "09e22b6b-935e-5c8a-ba29-1fc831925a80",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "7ec9f458-9e08-5b70-aac7-9bbd6e60e19c",
+        "shown_at": "2026-11-06T07:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "0dbd563f-8ebf-52c3-8864-b03a33a3c232",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "a5fd3f55-1919-5d39-bf2a-f3ef37ae641a",
+        "shown_at": "2026-11-03T16:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "0f294e17-19b1-5936-83b9-678b3c795dc3",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "38796845-2c60-5dd7-911a-6287193398f6",
+        "shown_at": "2026-11-03T15:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "0fb300c9-4246-5fd8-ab38-dde3bf6ee1e8",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "7b0f87cf-4d44-5238-88f4-c3d863d217ae",
+        "shown_at": "2026-11-08T18:05:00.000Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "10c4e48f-d422-509c-9a05-7c41ac2b0e61",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "ebb87fda-7165-5b2d-95c4-8d7c38bb0846",
+        "shown_at": "2026-11-08T06:05:00.000Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "10ccdd6a-1a12-5fec-9cf6-d0fb6b1f0153",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "cdf8cfdb-66e0-532f-ac82-ba839be18185",
+        "shown_at": "2026-11-06T01:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "11203033-45fe-5fd9-a47f-10654bf4dc11",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "1c80c66d-587c-5886-bca0-c1e3c0e9e86e",
+        "shown_at": "2026-11-08T16:05:00.000Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "1125f51a-89f4-5f0f-b2ac-05459c7b4463",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "af6e6eee-8add-5e08-bdb5-9f7bdaca8398",
+        "shown_at": "2026-11-01T06:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "11a2cbc7-3ca3-56ea-8535-e10bcdd2c659",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "16658542-3134-5919-b0dd-bd0cbe4bcec5",
+        "shown_at": "2026-11-04T07:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "15953f10-460a-5cb8-b5c1-7d5be6b85dff",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": null,
+        "request_id": "656893aa-b43a-561e-aee0-32908a4cba9b",
+        "shown_at": "2026-11-06T08:05:00.000Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "16ddd9b7-63d7-5299-98c4-e00a7c22d6a2",
+        "interest_snapshot": "shopping",
+        "placement": "banner",
+        "publisher_category": null,
+        "request_id": "121520d6-3e5e-52c6-a754-3a15587bbe05",
+        "shown_at": "2026-11-04T17:05:00.000Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "17a7738b-5c02-584e-b509-d19a9f130238",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "37749cc5-901d-522d-9cc4-047225e00c2f",
+        "shown_at": "2026-11-02T15:05:00.000Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "1abd7546-1861-5eba-b5bf-7f3b9e44ae95",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "63051d01-4e59-5e0b-8920-e7992302d176",
+        "shown_at": "2026-11-08T10:05:00.000Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "1f5c6a97-9b7b-57e1-91f1-43b2bacdb5f3",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "c5917c88-bd4a-5922-b32e-ef4f2980923c",
+        "shown_at": "2026-11-04T11:05:00.000Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "209ea184-543d-5145-a2e1-87e9db07f7df",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "ae59ed4a-af1d-50c6-8d45-4e20c217b936",
+        "shown_at": "2026-11-02T19:05:00.000Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "22310308-a932-51e6-a7b1-71b16f5cc31b",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "f4b196da-dea5-5441-bf44-4405b990377b",
+        "shown_at": "2026-11-01T03:05:00.000Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "2507734d-160a-560f-8d5b-381f835f3e20",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "acddcc8b-de9b-543d-aeae-9ccb15fcc95e",
+        "shown_at": "2026-11-01T02:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "26a1f82d-9114-5ae5-8ea7-ceb445d9e800",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "d8c25dc7-6c48-504f-aeee-1a99a463d2a9",
+        "shown_at": "2026-11-08T00:05:00.000Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "270bb5f4-ec3e-5974-9a5c-4974abf51bd8",
+        "interest_snapshot": "shopping",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "653c2c54-9210-5c5d-af90-8abb6495bd79",
+        "shown_at": "2026-11-02T06:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "274a0cca-f879-5704-a02c-42968d70a8a7",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "b1b54952-9031-5fad-a9ad-25336f406f74",
+        "shown_at": "2026-11-02T03:05:00.000Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "2850e43c-f467-5734-8512-9acead2d29f7",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "3ffc83c9-a7c7-5adb-8f95-b73feef89a9c",
+        "shown_at": "2026-11-01T19:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "29155917-e70a-5fb8-9a33-a144335d1e98",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "48c6218b-c5cd-5692-9366-4837bbd954aa",
+        "shown_at": "2026-11-06T11:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "318a7d26-5149-5303-aabf-58a30b13da50",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "5aedfae8-4754-5826-bbc3-c74077897e23",
+        "shown_at": "2026-11-04T14:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "31e7b0d7-b84a-5b08-ae5f-c38b0d88cd0e",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": null,
+        "request_id": "1acc62c5-643c-50ef-87f4-1e571efd856b",
+        "shown_at": "2026-11-01T05:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "33fad0ff-520d-52ee-8102-a00a40adc29b",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "f63f5b2c-5a4b-522a-903c-028152a2ba1a",
+        "shown_at": "2026-11-08T02:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "3490b174-ef1f-50f1-8102-065d3db85f0c",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "4bbc0a8d-9741-5951-afea-429892038666",
+        "shown_at": "2026-11-01T14:05:00.000Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "38ffb6db-a436-5522-8400-0fa6b353dcac",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "7a6cad09-a5c4-5b69-bb65-0d1055a2dcaa",
+        "shown_at": "2026-11-03T17:05:00.000Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "3b24b89c-f7f4-5c1b-ba59-ee4f00272a63",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "0156024e-e679-53af-98da-33751069ab25",
+        "shown_at": "2026-11-01T01:05:00.000Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "3bc0afd8-e574-5011-ba41-8bcb966e97c0",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "807e0c5b-17b9-5ce3-9d3f-c68f0044b379",
+        "shown_at": "2026-11-02T01:05:00.000Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "3bcdaa81-e332-5308-a669-ae49f0473c91",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "589aedcc-0fe7-5438-9c1e-edbeed23685a",
+        "shown_at": "2026-11-01T12:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "3ca0bff6-3db9-5a9e-ad8c-4c9491836966",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "4c86608f-67a5-5c54-9700-0abd06f7263d",
+        "shown_at": "2026-11-04T09:05:00.000Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "3e576c75-95cd-5f46-8ee7-11ddcf2d9dac",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "82de11ec-b9b6-5a96-b699-821dfe4b6602",
+        "shown_at": "2026-11-06T04:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "44164dd8-807c-55a9-9c37-86b7b6705bf7",
+        "interest_snapshot": "shopping",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "1ba853d6-2426-5c4e-8cf8-d6fc50477280",
+        "shown_at": "2026-11-08T19:05:00.000Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "47a755fe-0225-5aeb-b834-7ab486df0ff2",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "0cc762fd-e631-5378-b912-4df83459a0aa",
+        "shown_at": "2026-11-03T09:05:00.000Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "499909ea-f891-522a-8aaa-14e4bec9d20b",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "cdd637b7-115e-517e-b238-0591a913de86",
+        "shown_at": "2026-11-04T01:05:00.000Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "4acbf24a-a1b3-59c6-b542-d83e82786b0b",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "59306b7b-d109-5226-8251-7d523a9a2fa8",
+        "shown_at": "2026-11-03T00:05:00.000Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "4bcd2660-7f54-5544-b2e3-b9c10279a0cc",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "7bcaa157-8835-524f-baa3-d9363fa2ebab",
+        "shown_at": "2026-11-01T15:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "54d10d46-36c6-5952-ad76-a747f52b3170",
+        "interest_snapshot": "shopping",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "75743ce0-143d-5a93-afa5-034545fb93bb",
+        "shown_at": "2026-11-08T07:05:00.000Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "56bad64a-fc27-52cb-9864-65fca56dc1c7",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": null,
+        "request_id": "1312bdc8-cded-5685-9ade-e45931155ee5",
+        "shown_at": "2026-11-06T12:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "5b3b2564-3839-5ba3-991b-3c5709e4e6ba",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "75196080-684f-577f-8d08-87522169ab69",
+        "shown_at": "2026-11-02T16:05:00.000Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "5cf8181a-619a-5a6d-81cc-b313317ad6bf",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "a01b2b36-49df-5d35-8642-b5b4426c3992",
+        "shown_at": "2026-11-06T05:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "5feac7e7-2edd-58e5-8cab-e82e7242d0dc",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "892f642f-8679-5f80-8e64-9a72a5c30953",
+        "shown_at": "2026-11-06T06:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "60659f0f-b190-5507-a4b3-9851450e63da",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "a29dc1dd-c4e9-5780-9ac6-ecf25be0a837",
+        "shown_at": "2026-11-06T19:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "626aa981-bf46-5781-a000-84419d3e3051",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "f9bda011-8534-5173-95c5-ae9f58b3b921",
+        "shown_at": "2026-11-01T18:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "63804e89-bca3-5165-ae11-b48f9ddf7264",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": null,
+        "request_id": "e19cf477-b15b-55b6-b4f5-457bd13a5a02",
+        "shown_at": "2026-11-02T10:05:00.000Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "68ed9354-8be0-557f-9bd5-5b6a7adc90b9",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": null,
+        "request_id": "2e96f388-8f39-531e-b566-0f41ab0463da",
+        "shown_at": "2026-11-08T14:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "6a975cf1-85c2-5704-85cb-51496e6f3206",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "2ebb0edd-3f5e-5094-9f55-fa8691ecd900",
+        "shown_at": "2026-11-04T08:05:00.000Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "6cf761b9-5ccc-5f92-ad66-153aefa6c90c",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "6f5c215a-6713-5906-b6a4-f881be0eb2b6",
+        "shown_at": "2026-11-08T13:05:00.000Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "71c99f81-2ceb-5f4b-b35b-059ca96d1b26",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": null,
+        "request_id": "247156ea-d55e-54ee-9ef3-9967e178778c",
+        "shown_at": "2026-11-04T06:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "71e9560d-2b0e-57bc-9a38-cd85fa1111d5",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": null,
+        "request_id": "664b1054-d23a-57e8-9bdc-59c45d977ffd",
+        "shown_at": "2026-11-03T02:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "75946129-da95-5205-aebf-66b2095b632c",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "57562e03-e69a-5f75-892e-25799e02e680",
+        "shown_at": "2026-11-04T12:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "76c655e8-79fb-527f-972f-485615ad8d10",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": null,
+        "request_id": "904ce280-eb6b-55c6-ad69-0c3b29a9ffbf",
+        "shown_at": "2026-11-03T06:05:00.000Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "7a4ea386-928d-5a09-867a-4b33a0c3461e",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "939271b8-209e-5b91-8bde-7ed29899649f",
+        "shown_at": "2026-11-03T04:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "7b069e39-0f5c-5ddc-9624-a49440c03bf9",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "b917aeb9-03b1-59a3-993b-a4e6cab00ac4",
+        "shown_at": "2026-11-03T19:05:00.000Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "7b1000be-42da-53f9-b20c-7581920f1193",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "6029d32f-b534-5206-9b99-a1f9e50e794e",
+        "shown_at": "2026-11-03T01:05:00.000Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "7bfaa3ed-a98c-5bd6-bfa4-8ad6d8900dcc",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "dc854f52-dcea-5831-be0a-832d9b2c5425",
+        "shown_at": "2026-11-02T08:05:00.000Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "7c2c5018-3ece-5d3a-92b9-04efa98d2aa8",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": null,
+        "request_id": "a4e20505-7108-5557-866f-bb458e5f7859",
+        "shown_at": "2026-11-06T02:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "7c65734d-7dc4-5907-87a3-d1ed4d8c204b",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "f40af18a-db0d-5df7-9e81-7aa1d3117474",
+        "shown_at": "2026-11-03T12:05:00.000Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "7e8d6bfb-1137-5593-bb63-c0f1f4928607",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "77982278-468f-5adb-8e20-67c1ab983ae3",
+        "shown_at": "2026-11-02T04:05:00.000Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "81957a20-58c8-55a4-9fc6-696efa9cb557",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "d90e83d5-d7de-5d83-a4dd-bb5a57bdf7cd",
+        "shown_at": "2026-11-04T10:05:00.000Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "8b1ae430-c514-5508-8fc6-b3dbf73ef131",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "8f8cda4d-aa6d-5d7e-97cb-bf573dfbd228",
+        "shown_at": "2026-11-04T02:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "8f8d3a24-cb1b-543e-82c9-4f29759faacb",
+        "interest_snapshot": "shopping",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "81b8909b-6b11-5f0a-95ab-105727c95221",
+        "shown_at": "2026-11-03T13:05:00.000Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "90892181-75ab-5bba-88dc-090968c90be7",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "549aad6a-4d54-5206-8d1d-4a6ac035e9d6",
+        "shown_at": "2026-11-02T07:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "921cea0d-0ec2-5542-a6a8-7449c9d8bf8b",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "c97256f7-cc5e-5636-b797-663a99f6b947",
+        "shown_at": "2026-11-06T18:05:00.000Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "93203c6b-3e1f-53c2-8968-8c1580f2791a",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "7b40e9c6-1299-50bd-968c-150b4f7811c2",
+        "shown_at": "2026-11-01T10:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "948aa079-ef22-5bcb-be99-30bb6dddadfe",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "4cf77f06-81cc-59cf-9bd2-9c609613885b",
+        "shown_at": "2026-11-04T04:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "9580da78-e981-5526-baeb-577481484281",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "8a9c1b93-85a0-5b50-a154-1bf6e28d4bb1",
+        "shown_at": "2026-11-02T00:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "9660355f-d477-5afe-81b5-dae92db931b5",
+        "interest_snapshot": "shopping",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "1e8d3c80-69c2-51fc-be63-427fe02a0fb7",
+        "shown_at": "2026-11-08T11:05:00.000Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "986fc2f7-4982-5fee-9832-61a13e1beabd",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "3baaee1d-e0ae-56ba-bfaa-23d3b21b2591",
+        "shown_at": "2026-11-02T11:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "9a5f2037-5945-5a68-b512-63f69bf5c8f4",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "979bf215-ed19-57cd-8220-8bbcedb712c0",
+        "shown_at": "2026-11-03T03:05:00.000Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "9cdd4ff5-e7dc-53b1-aa3f-143edcb09e8d",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "04bc60b1-2480-5574-8a26-0ede6480fcff",
+        "shown_at": "2026-11-02T12:05:00.000Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "9e12ec1c-b683-531b-be79-4b9d70b440d3",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": null,
+        "request_id": "cdf3851d-68db-5ae0-b738-8ccb4cd4b3da",
+        "shown_at": "2026-11-06T03:05:00.000Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "9e226a6d-d743-54ab-99a2-7509d29557d4",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "3973e9bc-9d62-56aa-a78f-b1d6123c6f33",
+        "shown_at": "2026-11-03T05:05:00.000Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "a3f691ab-4513-55bf-8d97-47558865b9a8",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "b0e94d3a-5353-5b39-be4a-b8e035403e55",
+        "shown_at": "2026-11-08T12:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "a44f4738-600a-5fde-8f41-7d5b379bcc3c",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "d4d054a0-2a79-597b-81e2-31bec23c6e17",
+        "shown_at": "2026-11-01T08:05:00.000Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "a8a93467-504f-56fc-ba75-739fdba4941f",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "2253439f-9a4a-5294-be28-cf5985fdd726",
+        "shown_at": "2026-11-02T14:05:00.000Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "acad6f22-be51-5188-9b2b-c9cf1cde664e",
+        "interest_snapshot": "shopping",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "cb178ac9-ac65-5abf-b0f8-167625cb99a5",
+        "shown_at": "2026-11-08T03:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "adf9153d-d3b3-5977-a03f-7d57a5cea3b7",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "0bad3386-908d-59de-aab8-a186a33d5dad",
+        "shown_at": "2026-11-01T17:05:00.000Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "b5250977-c8e2-5a79-bfcf-3cb9b16a2078",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "d52c3767-88b3-5ef4-9107-2fef255b01cb",
+        "shown_at": "2026-11-02T13:05:00.000Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "b60eb261-5b7a-50f9-b30d-639c9750cadb",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "94b63fbe-8ff4-5e76-bc57-2d05467e4eb1",
+        "shown_at": "2026-11-01T04:05:00.000Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "bc2c091f-2700-587c-bd8a-17266a689cc6",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "1b7f9656-7313-5f34-9aa6-b270965d743d",
+        "shown_at": "2026-11-02T02:05:00.000Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "bca27d73-b9d7-51a4-b074-75ec534a04e0",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "f67cbea6-7475-59bf-8d12-082b284a8aec",
+        "shown_at": "2026-11-06T17:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "c003b3ef-013d-5916-9bf3-bf9c299eab80",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "91dd07fb-0e24-5220-b57b-3bd7cd756ae5",
+        "shown_at": "2026-11-03T11:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "c24f9701-438c-5e6b-9f29-ec1bb3e51168",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "7790999e-6dd4-5f53-bd92-8579b1dbe365",
+        "shown_at": "2026-11-01T07:05:00.000Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "c310dc24-5f12-5f5d-aac2-5024c074ca1c",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "385b4f14-67a6-5df8-b626-cf8c050d11ac",
+        "shown_at": "2026-11-04T13:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "c373a562-a6b1-55bd-bc65-059a1f374acf",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": null,
+        "request_id": "c51fbf45-d655-5a37-bc9c-150988aaaca4",
+        "shown_at": "2026-11-01T09:05:00.000Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "c4c27ca9-2858-58a1-9b9b-f9558cf2653a",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "565a03fd-acba-5cba-905c-37854eec899c",
+        "shown_at": "2026-11-04T16:05:00.000Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "c6e41c2f-fe3e-5d3c-a537-cee1a2c382eb",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "960354d9-7872-552c-bebb-081d1a7924d3",
+        "shown_at": "2026-11-06T09:05:00.000Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "c71ec8dc-d7dd-5b91-9e11-a897cd21b3ca",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "138c1158-d9be-57d1-87fb-cae738a43677",
+        "shown_at": "2026-11-06T13:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "c8637d92-2c37-531d-aaee-329aa33977f6",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "c7aaf536-4839-5980-9859-404bd988acd4",
+        "shown_at": "2026-11-03T10:05:00.000Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "d1a3c0be-f10a-5685-9c78-dff780c0622d",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "157ae3ec-3ec8-5a96-a101-31337666e8f1",
+        "shown_at": "2026-11-06T15:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "d3119671-0454-520b-be1d-a8517e7470c0",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "af4ebe68-7c56-58e1-b905-f99645c0cb53",
+        "shown_at": "2026-11-08T09:05:00.000Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "d5156326-4d6a-5c6a-ba2e-bc28fcc58bce",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": null,
+        "request_id": "aeccd009-8001-50c5-a757-fdef0e1a4be1",
+        "shown_at": "2026-11-08T05:05:00.000Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "d6f7099e-1785-52f9-99b5-ba5d8d634817",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "537e8bb4-74e2-5d9f-b77f-43f379465b67",
+        "shown_at": "2026-11-06T16:05:00.000Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "d8123cef-9488-5c43-a2a0-32a85f168e96",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "58911ed2-ea6a-5b4c-929c-c2e41c681ca7",
+        "shown_at": "2026-11-03T08:05:00.000Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "d890346f-6fdc-52a6-a4a5-451f85a11d6e",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "43755f55-3acc-5d96-8407-0f9453637955",
+        "shown_at": "2026-11-08T08:05:00.000Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "da6bc7bc-28ea-5056-986c-5cee98b2cb27",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": null,
+        "request_id": "e4ff8025-7d4b-597e-a878-2f2747926db7",
+        "shown_at": "2026-11-08T17:05:00.000Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "dca11286-05f2-5b90-8d94-7eed95c859be",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "cd407af2-247d-54a8-8070-103f5dc7343a",
+        "shown_at": "2026-11-01T00:05:00.000Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "dd0270d5-f882-563d-b425-cf56bd3d57ef",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "6a9a3cec-c70c-579f-9238-8973a452c7fb",
+        "shown_at": "2026-11-04T05:05:00.000Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "dde9ce11-ed6d-5d52-8d14-55e765a72fce",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "e05f6265-53ed-51cc-aaa8-5cbd5da63d69",
+        "shown_at": "2026-11-02T09:05:00.000Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "dfec12dd-95c9-52b8-a3ff-c8e7fa03290d",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "efb04a16-66a4-53c7-9591-ec093cf81028",
+        "shown_at": "2026-11-01T11:05:00.000Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "e06a1f2b-aa33-533b-9438-2e17f7d4af11",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "698366ab-a57f-5b06-a188-2462f06a772c",
+        "shown_at": "2026-11-01T13:05:00.000Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "desktop",
+        "impression_id": "e2505254-0a1c-5848-8cfa-d5afbcc34fc3",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "5744ff18-feaf-5cc6-949a-2084eeba09b7",
+        "shown_at": "2026-11-06T14:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "e2f4554d-6458-5d4d-8e03-aaa5bb702765",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "ef6ee223-f231-50fe-ba25-13bfb9e44108",
+        "shown_at": "2026-11-08T15:05:00.000Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "e47c4a1d-0746-511b-8ac6-e81cf39e6b06",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "d5a8ba4e-75e9-5151-b8df-63c37a95d351",
+        "shown_at": "2026-11-03T07:05:00.000Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "e9d21739-5c38-5fcc-b04d-54df03c1729f",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "1c605b83-c7de-568e-a16b-0e1603a5f54d",
+        "shown_at": "2026-11-06T00:05:00.000Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "ee3deeff-22dc-5045-b595-4002a5a3fff3",
+        "interest_snapshot": "shopping",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "d5228880-ad2c-5867-aac9-35ff50c54b9c",
+        "shown_at": "2026-11-04T00:05:00.000Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "desktop",
+        "impression_id": "f0567472-10b9-53a9-a3a8-ed2f08cba491",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "5f0e7762-c916-5ee6-8cfa-9af0e74e81f6",
+        "shown_at": "2026-11-08T04:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "f1c5d8b2-e684-552d-8ddb-982e00ce6431",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "d1f04c43-7eac-593b-ad7c-80d8f77f80c9",
+        "shown_at": "2026-11-06T10:05:00.000Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "mobile",
+        "impression_id": "f2f32cb9-8583-5de3-9729-27a5d2d2f39d",
+        "interest_snapshot": "travel",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "7c97aff0-bd27-5826-9ad0-4ad50f5b8917",
+        "shown_at": "2026-11-02T17:05:00.000Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "f3e7240e-1a12-5ed8-86fe-ff19108e9304",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "36b23ac6-03f4-5372-b59b-3d2320975711",
+        "shown_at": "2026-11-04T15:05:00.000Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "f5d7425a-b2a0-5cf7-8c75-0fe3c719f4ae",
+        "interest_snapshot": "travel",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "fc663a2c-3dfe-5cb1-9b7f-8c0b4fea8a30",
+        "shown_at": "2026-11-02T05:05:00.000Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "f6b41a60-d183-5fc0-a546-e8a5164c382f",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "625fb4ea-b023-537a-98e4-f78e9aec677d",
+        "shown_at": "2026-11-08T01:05:00.000Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "ed5d407a-1a02-5046-bbf8-681e9d0ba96f",
+        "category_snapshot": "travel",
+        "device": "mobile",
+        "impression_id": "fdb984f7-f4db-56fd-a0ec-df33c8476b48",
+        "interest_snapshot": "games",
+        "placement": "feed",
+        "publisher_category": null,
+        "request_id": "8cd52df2-6330-5328-9f61-2b4d777ceb5b",
+        "shown_at": "2026-11-03T14:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "a153f59b-2ff2-5c91-a7e0-3589375053da",
+        "category_snapshot": "shopping",
+        "device": "desktop",
+        "impression_id": "fef98f3d-23f2-59a7-831e-413a0923ff24",
+        "interest_snapshot": "games",
+        "placement": "banner",
+        "publisher_category": "news",
+        "request_id": "30cf320a-4b88-579e-89bb-859218facce0",
+        "shown_at": "2026-11-02T18:05:00.000Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "billed_cost_micros": 10000,
+        "campaign_id": "4ef20155-e01c-5380-b1b1-79a4795e467a",
+        "category_snapshot": "games",
+        "device": "mobile",
+        "impression_id": "ff7088af-dec5-55df-ae3c-06ffcf2686d0",
+        "interest_snapshot": "shopping",
+        "placement": "feed",
+        "publisher_category": "news",
+        "request_id": "9af3af62-09f5-53b7-bf02-36f2895a87d6",
+        "shown_at": "2026-11-04T19:05:00.000Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      }
+    ],
+    "rtb_requests": [
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "0156024e-e679-53af-98da-33751069ab25",
+        "requested_at": "2026-11-01T01:04:59.900Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "04bc60b1-2480-5574-8a26-0ede6480fcff",
+        "requested_at": "2026-11-02T12:04:59.900Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "0bad3386-908d-59de-aab8-a186a33d5dad",
+        "requested_at": "2026-11-01T17:04:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "0cc762fd-e631-5378-b912-4df83459a0aa",
+        "requested_at": "2026-11-03T09:04:59.900Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "121520d6-3e5e-52c6-a754-3a15587bbe05",
+        "requested_at": "2026-11-04T17:04:59.900Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "1312bdc8-cded-5685-9ade-e45931155ee5",
+        "requested_at": "2026-11-06T12:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "138c1158-d9be-57d1-87fb-cae738a43677",
+        "requested_at": "2026-11-06T13:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "157ae3ec-3ec8-5a96-a101-31337666e8f1",
+        "requested_at": "2026-11-06T15:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "16658542-3134-5919-b0dd-bd0cbe4bcec5",
+        "requested_at": "2026-11-04T07:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "lost",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "16848c0d-529f-5671-802d-76a21d72aabc",
+        "requested_at": "2026-11-01T07:29:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "1acc62c5-643c-50ef-87f4-1e571efd856b",
+        "requested_at": "2026-11-01T05:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "1b7f9656-7313-5f34-9aa6-b270965d743d",
+        "requested_at": "2026-11-02T02:04:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "1ba853d6-2426-5c4e-8cf8-d6fc50477280",
+        "requested_at": "2026-11-08T19:04:59.900Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "1c605b83-c7de-568e-a16b-0e1603a5f54d",
+        "requested_at": "2026-11-06T00:04:59.900Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "1c80c66d-587c-5886-bca0-c1e3c0e9e86e",
+        "requested_at": "2026-11-08T16:04:59.900Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "1e8d3c80-69c2-51fc-be63-427fe02a0fb7",
+        "requested_at": "2026-11-08T11:04:59.900Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "auction_status": "lost",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "20272f96-9b96-56cf-a64b-abe31a88feb9",
+        "requested_at": "2026-11-01T04:29:59.900Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "2253439f-9a4a-5294-be28-cf5985fdd726",
+        "requested_at": "2026-11-02T14:04:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "247156ea-d55e-54ee-9ef3-9967e178778c",
+        "requested_at": "2026-11-04T06:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "2e96f388-8f39-531e-b566-0f41ab0463da",
+        "requested_at": "2026-11-08T14:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "2ebb0edd-3f5e-5094-9f55-fa8691ecd900",
+        "requested_at": "2026-11-04T08:04:59.900Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "30cf320a-4b88-579e-89bb-859218facce0",
+        "requested_at": "2026-11-02T18:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "36b23ac6-03f4-5372-b59b-3d2320975711",
+        "requested_at": "2026-11-04T15:04:59.900Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "37749cc5-901d-522d-9cc4-047225e00c2f",
+        "requested_at": "2026-11-02T15:04:59.900Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "385b4f14-67a6-5df8-b626-cf8c050d11ac",
+        "requested_at": "2026-11-04T13:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "38796845-2c60-5dd7-911a-6287193398f6",
+        "requested_at": "2026-11-03T15:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "lost",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "394adceb-3ac2-53db-9c51-8ec2c7dc4193",
+        "requested_at": "2026-11-01T09:29:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "3973e9bc-9d62-56aa-a78f-b1d6123c6f33",
+        "requested_at": "2026-11-03T05:04:59.900Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "auction_status": "lost",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "3ae14b39-2aea-5664-81bb-15526b44e42d",
+        "requested_at": "2026-11-01T03:29:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "3baaee1d-e0ae-56ba-bfaa-23d3b21b2591",
+        "requested_at": "2026-11-02T11:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "lost",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "3bc07351-64b2-5c1e-b6f0-0f104f166bcb",
+        "requested_at": "2026-11-01T06:29:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "3be6e185-45cc-5614-8647-80f7febecb9c",
+        "requested_at": "2026-11-04T03:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "3ffc83c9-a7c7-5adb-8f95-b73feef89a9c",
+        "requested_at": "2026-11-01T19:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "43755f55-3acc-5d96-8407-0f9453637955",
+        "requested_at": "2026-11-08T08:04:59.900Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "48c6218b-c5cd-5692-9366-4837bbd954aa",
+        "requested_at": "2026-11-06T11:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "4bbc0a8d-9741-5951-afea-429892038666",
+        "requested_at": "2026-11-01T14:04:59.900Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "4c86608f-67a5-5c54-9700-0abd06f7263d",
+        "requested_at": "2026-11-04T09:04:59.900Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "4cf77f06-81cc-59cf-9bd2-9c609613885b",
+        "requested_at": "2026-11-04T04:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "lost",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "531f6645-dab9-5654-bbf4-5f708f01bc6c",
+        "requested_at": "2026-11-01T10:29:59.900Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "537e8bb4-74e2-5d9f-b77f-43f379465b67",
+        "requested_at": "2026-11-06T16:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "549aad6a-4d54-5206-8d1d-4a6ac035e9d6",
+        "requested_at": "2026-11-02T07:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "565a03fd-acba-5cba-905c-37854eec899c",
+        "requested_at": "2026-11-04T16:04:59.900Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "57157898-f674-587d-8c77-7c954fa558f9",
+        "requested_at": "2026-11-01T16:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "5744ff18-feaf-5cc6-949a-2084eeba09b7",
+        "requested_at": "2026-11-06T14:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "57562e03-e69a-5f75-892e-25799e02e680",
+        "requested_at": "2026-11-04T12:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "58911ed2-ea6a-5b4c-929c-c2e41c681ca7",
+        "requested_at": "2026-11-03T08:04:59.900Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "589aedcc-0fe7-5438-9c1e-edbeed23685a",
+        "requested_at": "2026-11-01T12:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "590b744f-c475-591f-8820-735ce76ab4b2",
+        "requested_at": "2026-11-03T18:04:59.900Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "59306b7b-d109-5226-8251-7d523a9a2fa8",
+        "requested_at": "2026-11-03T00:04:59.900Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "5aedfae8-4754-5826-bbc3-c74077897e23",
+        "requested_at": "2026-11-04T14:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "5f0e7762-c916-5ee6-8cfa-9af0e74e81f6",
+        "requested_at": "2026-11-08T04:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "lost",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "5f8a82f9-50ad-523b-a69f-e4ad82960040",
+        "requested_at": "2026-11-01T05:29:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "6029d32f-b534-5206-9b99-a1f9e50e794e",
+        "requested_at": "2026-11-03T01:04:59.900Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "625fb4ea-b023-537a-98e4-f78e9aec677d",
+        "requested_at": "2026-11-08T01:04:59.900Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "63051d01-4e59-5e0b-8920-e7992302d176",
+        "requested_at": "2026-11-08T10:04:59.900Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "653c2c54-9210-5c5d-af90-8abb6495bd79",
+        "requested_at": "2026-11-02T06:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "656893aa-b43a-561e-aee0-32908a4cba9b",
+        "requested_at": "2026-11-06T08:04:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "664b1054-d23a-57e8-9bdc-59c45d977ffd",
+        "requested_at": "2026-11-03T02:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "698366ab-a57f-5b06-a188-2462f06a772c",
+        "requested_at": "2026-11-01T13:04:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "6a9a3cec-c70c-579f-9238-8973a452c7fb",
+        "requested_at": "2026-11-04T05:04:59.900Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "auction_status": "lost",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "6f4b70cb-4def-5599-a97d-d9fdc629a5ed",
+        "requested_at": "2026-11-01T02:29:59.900Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "6f5c215a-6713-5906-b6a4-f881be0eb2b6",
+        "requested_at": "2026-11-08T13:04:59.900Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "75196080-684f-577f-8d08-87522169ab69",
+        "requested_at": "2026-11-02T16:04:59.900Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "75743ce0-143d-5a93-afa5-034545fb93bb",
+        "requested_at": "2026-11-08T07:04:59.900Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "7790999e-6dd4-5f53-bd92-8579b1dbe365",
+        "requested_at": "2026-11-01T07:04:59.900Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "77982278-468f-5adb-8e20-67c1ab983ae3",
+        "requested_at": "2026-11-02T04:04:59.900Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "7a6cad09-a5c4-5b69-bb65-0d1055a2dcaa",
+        "requested_at": "2026-11-03T17:04:59.900Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "7b0f87cf-4d44-5238-88f4-c3d863d217ae",
+        "requested_at": "2026-11-08T18:04:59.900Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "7b40e9c6-1299-50bd-968c-150b4f7811c2",
+        "requested_at": "2026-11-01T10:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "7bcaa157-8835-524f-baa3-d9363fa2ebab",
+        "requested_at": "2026-11-01T15:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "7c97aff0-bd27-5826-9ad0-4ad50f5b8917",
+        "requested_at": "2026-11-02T17:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "7ec9f458-9e08-5b70-aac7-9bbd6e60e19c",
+        "requested_at": "2026-11-06T07:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "807e0c5b-17b9-5ce3-9d3f-c68f0044b379",
+        "requested_at": "2026-11-02T01:04:59.900Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "81b8909b-6b11-5f0a-95ab-105727c95221",
+        "requested_at": "2026-11-03T13:04:59.900Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "82de11ec-b9b6-5a96-b699-821dfe4b6602",
+        "requested_at": "2026-11-06T04:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "892f642f-8679-5f80-8e64-9a72a5c30953",
+        "requested_at": "2026-11-06T06:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "8a9c1b93-85a0-5b50-a154-1bf6e28d4bb1",
+        "requested_at": "2026-11-02T00:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "8cd52df2-6330-5328-9f61-2b4d777ceb5b",
+        "requested_at": "2026-11-03T14:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "8f8cda4d-aa6d-5d7e-97cb-bf573dfbd228",
+        "requested_at": "2026-11-04T02:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "904ce280-eb6b-55c6-ad69-0c3b29a9ffbf",
+        "requested_at": "2026-11-03T06:04:59.900Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "auction_status": "lost",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "91239fb1-0f9c-5c8c-a792-ac8fb28e09d1",
+        "requested_at": "2026-11-01T08:29:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "91dd07fb-0e24-5220-b57b-3bd7cd756ae5",
+        "requested_at": "2026-11-03T11:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "939271b8-209e-5b91-8bde-7ed29899649f",
+        "requested_at": "2026-11-03T04:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "94b63fbe-8ff4-5e76-bc57-2d05467e4eb1",
+        "requested_at": "2026-11-01T04:04:59.900Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "960354d9-7872-552c-bebb-081d1a7924d3",
+        "requested_at": "2026-11-06T09:04:59.900Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "979bf215-ed19-57cd-8220-8bbcedb712c0",
+        "requested_at": "2026-11-03T03:04:59.900Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "9af3af62-09f5-53b7-bf02-36f2895a87d6",
+        "requested_at": "2026-11-04T19:04:59.900Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "a01b2b36-49df-5d35-8642-b5b4426c3992",
+        "requested_at": "2026-11-06T05:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "a29dc1dd-c4e9-5780-9ac6-ecf25be0a837",
+        "requested_at": "2026-11-06T19:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "a4e20505-7108-5557-866f-bb458e5f7859",
+        "requested_at": "2026-11-06T02:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "a5fd3f55-1919-5d39-bf2a-f3ef37ae641a",
+        "requested_at": "2026-11-03T16:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "lost",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "a7cedcd7-b06a-57e6-9f3b-0ff9c91d66df",
+        "requested_at": "2026-11-01T00:29:59.900Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "acddcc8b-de9b-543d-aeae-9ccb15fcc95e",
+        "requested_at": "2026-11-01T02:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "lost",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "acf6c747-27ad-5d91-b062-e588bbecb583",
+        "requested_at": "2026-11-01T11:29:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "ae59ed4a-af1d-50c6-8d45-4e20c217b936",
+        "requested_at": "2026-11-02T19:04:59.900Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "aeccd009-8001-50c5-a757-fdef0e1a4be1",
+        "requested_at": "2026-11-08T05:04:59.900Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "af4ebe68-7c56-58e1-b905-f99645c0cb53",
+        "requested_at": "2026-11-08T09:04:59.900Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "af6e6eee-8add-5e08-bdb5-9f7bdaca8398",
+        "requested_at": "2026-11-01T06:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "b0e94d3a-5353-5b39-be4a-b8e035403e55",
+        "requested_at": "2026-11-08T12:04:59.900Z",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "b1b54952-9031-5fad-a9ad-25336f406f74",
+        "requested_at": "2026-11-02T03:04:59.900Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "b917aeb9-03b1-59a3-993b-a4e6cab00ac4",
+        "requested_at": "2026-11-03T19:04:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "be27f4f3-f14a-56f9-a4d3-7278abcd9d94",
+        "requested_at": "2026-11-04T18:04:59.900Z",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "c51fbf45-d655-5a37-bc9c-150988aaaca4",
+        "requested_at": "2026-11-01T09:04:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "c5917c88-bd4a-5922-b32e-ef4f2980923c",
+        "requested_at": "2026-11-04T11:04:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "c7aaf536-4839-5980-9859-404bd988acd4",
+        "requested_at": "2026-11-03T10:04:59.900Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "c97256f7-cc5e-5636-b797-663a99f6b947",
+        "requested_at": "2026-11-06T18:04:59.900Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "cb178ac9-ac65-5abf-b0f8-167625cb99a5",
+        "requested_at": "2026-11-08T03:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "cd407af2-247d-54a8-8070-103f5dc7343a",
+        "requested_at": "2026-11-01T00:04:59.900Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "cdd637b7-115e-517e-b238-0591a913de86",
+        "requested_at": "2026-11-04T01:04:59.900Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "cdf3851d-68db-5ae0-b738-8ccb4cd4b3da",
+        "requested_at": "2026-11-06T03:04:59.900Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "cdf8cfdb-66e0-532f-ac82-ba839be18185",
+        "requested_at": "2026-11-06T01:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "d1f04c43-7eac-593b-ad7c-80d8f77f80c9",
+        "requested_at": "2026-11-06T10:04:59.900Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "auction_status": "lost",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "d1feaa36-45a5-552d-ac37-ea2a679c23b2",
+        "requested_at": "2026-11-01T01:29:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "d4d054a0-2a79-597b-81e2-31bec23c6e17",
+        "requested_at": "2026-11-01T08:04:59.900Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "d5228880-ad2c-5867-aac9-35ff50c54b9c",
+        "requested_at": "2026-11-04T00:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "d52c3767-88b3-5ef4-9107-2fef255b01cb",
+        "requested_at": "2026-11-02T13:04:59.900Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "d5a8ba4e-75e9-5151-b8df-63c37a95d351",
+        "requested_at": "2026-11-03T07:04:59.900Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "d8c25dc7-6c48-504f-aeee-1a99a463d2a9",
+        "requested_at": "2026-11-08T00:04:59.900Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "d90e83d5-d7de-5d83-a4dd-bb5a57bdf7cd",
+        "requested_at": "2026-11-04T10:04:59.900Z",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "dc854f52-dcea-5831-be0a-832d9b2c5425",
+        "requested_at": "2026-11-02T08:04:59.900Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "e05f6265-53ed-51cc-aaa8-5cbd5da63d69",
+        "requested_at": "2026-11-02T09:04:59.900Z",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "e19cf477-b15b-55b6-b4f5-457bd13a5a02",
+        "requested_at": "2026-11-02T10:04:59.900Z",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "banner",
+        "request_id": "e4ff8025-7d4b-597e-a878-2f2747926db7",
+        "requested_at": "2026-11-08T17:04:59.900Z",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "ebb87fda-7165-5b2d-95c4-8d7c38bb0846",
+        "requested_at": "2026-11-08T06:04:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "ef6ee223-f231-50fe-ba25-13bfb9e44108",
+        "requested_at": "2026-11-08T15:04:59.900Z",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "efb04a16-66a4-53c7-9591-ec093cf81028",
+        "requested_at": "2026-11-01T11:04:59.900Z",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "f40af18a-db0d-5df7-9e81-7aa1d3117474",
+        "requested_at": "2026-11-03T12:04:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "f4b196da-dea5-5441-bf44-4405b990377b",
+        "requested_at": "2026-11-01T03:04:59.900Z",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "f63f5b2c-5a4b-522a-903c-028152a2ba1a",
+        "requested_at": "2026-11-08T02:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "f67cbea6-7475-59bf-8d12-082b284a8aec",
+        "requested_at": "2026-11-06T17:04:59.900Z",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "auction_status": "won",
+        "device": "desktop",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "f9bda011-8534-5173-95c5-ae9f58b3b921",
+        "requested_at": "2026-11-01T18:04:59.900Z",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "auction_status": "won",
+        "device": "mobile",
+        "floor_price_micros": 5000,
+        "placement": "feed",
+        "request_id": "fc663a2c-3dfe-5cb1-9b7f-8c0b4fea8a30",
+        "requested_at": "2026-11-02T05:04:59.900Z",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      }
+    ],
+    "users": [
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "games",
+        "user_id": "1c640d66-88c7-5440-8740-88484e779f70"
+      },
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "travel",
+        "user_id": "302163ac-ab91-5211-8fbb-062495baba2c"
+      },
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "shopping",
+        "user_id": "50232cf0-55ec-5416-84d1-34f8981176b4"
+      },
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "travel",
+        "user_id": "52d641bc-1159-55b9-9196-711ad1612dc1"
+      },
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "travel",
+        "user_id": "5d3d1027-626c-5865-8f2b-799d4f614b5f"
+      },
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "shopping",
+        "user_id": "6a606c2f-5016-53ec-bd91-ffd0da188864"
+      },
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "games",
+        "user_id": "b0663262-2bf5-58eb-8b8d-21aabf4ee2b8"
+      },
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "games",
+        "user_id": "d28cefe3-72e1-5357-bc8f-19392090d54e"
+      },
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "shopping",
+        "user_id": "d9e13556-699a-5341-9546-d7a3230008e8"
+      },
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "shopping",
+        "user_id": "de6be578-c6b5-5afc-8490-e3667d1e8117"
+      },
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "games",
+        "user_id": "e8518d94-ac62-5716-9f23-8c5a28476833"
+      },
+      {
+        "created_at": "2026-10-02T00:00:00.000Z",
+        "interest": "travel",
+        "user_id": "ff136732-09c4-5e79-9718-41138027525e"
+      }
+    ]
+  }
+}
