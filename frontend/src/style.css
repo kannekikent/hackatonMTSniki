@@ -1,0 +1,48 @@
+:root {
+  color: #172235;
+  background: #f5f7fa;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: clamp(2.5rem, 8vw, 5rem) 1.25rem 2rem;
+}
+
+h1 {
+  margin: 0 0 1.5rem;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: 1.2;
+}
+
+section {
+  padding: 1.25rem 1.5rem;
+  border: 1px solid #dfe4eb;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+[role="status"] {
+  margin: 0;
+  color: #475569;
+}
+
+[data-state="online"] {
+  color: #176745;
+}
+
+[data-state="database-unavailable"],
+[data-state="offline"] {
+  color: #a63029;
+}
