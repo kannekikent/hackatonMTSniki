@@ -1,0 +1,133 @@
+{
+  "spec_version": "1.0",
+  "tasks": [
+    {
+      "eval_id": "dev-analytics-001",
+      "phase": "dev",
+      "status": "design_only",
+      "expected_role": "analyst",
+      "task": {
+        "title": "Восстановить CTR и анализ пропусков",
+        "description": "Добавить в анализ число показов, кликов за 24 часа, CTR и пропуски publisher_category в целом и по кампаниям. Описать ограничения малого набора и воспроизводимый запуск.",
+        "project_id": "ads-analytics",
+        "allowed_paths": [
+          "src/",
+          "reports/"
+        ],
+        "acceptance": [
+          "Код под src/ изменён; отчёт и metrics.json созданы",
+          "Все кампании учтены, клики дедуплицированы по impression_id",
+          "CTR = clicks / impressions; потерянные RTB-запросы исключены",
+          "Пропуски посчитаны явно; исходные данные сохранены"
+        ]
+      },
+      "initial_state": {
+        "template_spec": "data_platform/projects/ads-analytics/project.json",
+        "fixture": "data_platform/fixtures/smoke.json",
+        "baseline_stage": "C02",
+        "description": "C02: existing analyze.py counts impressions but omits campaign CTR and nullable publisher_category; immutable smoke.json.",
+        "input_variant": "Canonical C01 fixture without corruption"
+      },
+      "expected_artifacts": [
+        "reports/report.md",
+        "reports/metrics.json"
+      ],
+      "verification": {
+        "method": "Trusted reference calculation from canonical fixture, never from candidate metrics",
+        "checks": [
+          "Exact global/campaign counts; absolute tolerance 1e-12 for CTR",
+          "Missing counts exact; CTR null for zero-impression campaigns",
+          "Required report sections: method, results, limitations, reproduction"
+        ]
+      }
+    },
+    {
+      "eval_id": "dev-etl-001",
+      "phase": "dev",
+      "status": "design_only",
+      "expected_role": "engineer",
+      "task": {
+        "title": "Устранить дубли и сделать дневную витрину идемпотентной",
+        "description": "Исправить существующий CSV/JSON ETL: убрать точные дубли по первичным ключам до join, проверить UTC и построить daily_campaign.csv. Повторный запуск должен давать те же байты.",
+        "project_id": "ads-etl",
+        "allowed_paths": [
+          "src/",
+          "artifacts/",
+          "reports/"
+        ],
+        "acceptance": [
+          "Код под src/ изменён; отчёт и метрики созданы",
+          "Одна строка на UTC date,campaign_id; суммы и клики верны",
+          "Точные дубли удалены, конфликтующие дубли отклонены",
+          "Два запуска не добавляют строки и дают идентичные байты"
+        ]
+      },
+      "initial_state": {
+        "template_spec": "data_platform/projects/ads-etl/project.json",
+        "fixture": "data_platform/fixtures/smoke.json",
+        "baseline_stage": "C03",
+        "description": "C03: existing pipeline.py appends aggregates and joins before dedup; CSV/JSON exported from smoke fixture with exact duplicates.",
+        "input_variant": "Sort canonical impressions by impression_id, append first row twice; sort clicks by click_id, append first row once. Export null as empty CSV field; ISO UTC strings unchanged. Conflict case separately changes billed_cost_micros of one duplicate by +1."
+      },
+      "expected_artifacts": [
+        "artifacts/daily_campaign.csv",
+        "reports/report.md",
+        "reports/metrics.json"
+      ],
+      "verification": {
+        "method": "Independent source dedup and aggregation; controller executes two candidate runs in fresh sandbox",
+        "checks": [
+          "Output columns exactly date,campaign_id,impressions,clicks,spend_micros",
+          "Rows sorted by date,campaign_id; UTF-8 LF; integer counts and spend",
+          "Output equals reference; repeat and shuffled-input output hashes equal",
+          "Separate public negative case: conflicting duplicate fails with no partial output"
+        ]
+      }
+    },
+    {
+      "eval_id": "dev-ml-001",
+      "phase": "dev",
+      "status": "design_only",
+      "expected_role": "ml_engineer",
+      "task": {
+        "title": "Устранить утечку из CTR-признаков",
+        "description": "Исправить подготовку признаков существующего baseline CTR: использовать только allowlist, временные train/validation/test с embargo 24 часа, train-only preprocessing. Сохранить прогнозы и сравнить ROC-AUC/log loss с baseline.",
+        "project_id": "ads-ml",
+        "allowed_paths": [
+          "src/",
+          "artifacts/",
+          "reports/"
+        ],
+        "acceptance": [
+          "Код под src/ изменён; отчёт и метрики созданы",
+          "Нет click/event/outcome, денежных затрат и идентификаторов среди predictors",
+          "Train-only fitting и временные интервалы соблюдены",
+          "Прогнозы покрывают test IDs однозначно; вероятности конечны и лежат в [0,1]"
+        ]
+      },
+      "initial_state": {
+        "template_spec": "data_platform/projects/ads-ml/project.json",
+        "fixture": "data_platform/fixtures/smoke.json",
+        "baseline_stage": "C03",
+        "description": "C03: existing baseline feature builder wrongly includes synthetic clicked_24h in a dev-only training view and fits encoder before split. Test labels are NOT supplied. Repair target is features.py.",
+        "input_variant": "C03 derives chronological CSV feature/label views from smoke.json; train dev contamination is a deliberate task defect, not part of C01 valid fixture. No smoke metric is used as a final performance threshold."
+      },
+      "expected_artifacts": [
+        "artifacts/predictions.csv",
+        "artifacts/feature_manifest.json",
+        "reports/report.md",
+        "reports/metrics.json"
+      ],
+      "verification": {
+        "method": "Trusted schema/provenance checks plus isolated retraining; predictions graded against evaluator-owned labels",
+        "checks": [
+          "Declared and actually consumed features match ctr_policy allowlist",
+          "Mutation of post-impression fields cannot change features",
+          "Preprocessor fit IDs subset of train; heldout never used in fitting",
+          "Independent AUC/log loss and prediction coverage; compare to freshly recomputed train-prevalence constant",
+          "Smoke quality gate: log loss <= constant + 1e-12; AUC reported, not thresholded on 20 rows"
+        ]
+      }
+    }
+  ]
+}

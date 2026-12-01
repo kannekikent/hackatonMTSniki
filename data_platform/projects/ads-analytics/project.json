@@ -1,0 +1,46 @@
+{
+  "spec_version": "1.0",
+  "status": "design_only",
+  "project_id": "ads-analytics",
+  "role": "analyst",
+  "implementation_stage": "C02",
+  "inputs": [
+    "data/smoke.json"
+  ],
+  "allowed_paths": [
+    "src/",
+    "reports/"
+  ],
+  "protected_paths": [
+    "README.md",
+    "data/",
+    "schemas/",
+    "tests/",
+    ".git/",
+    "pyproject.toml",
+    "requirements.lock"
+  ],
+  "planned_files": [
+    "README.md",
+    "src/analyze.py",
+    "data/smoke.json",
+    "schemas/advertising.json",
+    "tests/test_analysis.py"
+  ],
+  "expected_artifacts": [
+    "reports/report.md",
+    "reports/metrics.json"
+  ],
+  "agent_actions": [
+    "Read immutable data and documentation",
+    "Modify analytical code",
+    "Run preinstalled tools in sandbox",
+    "Write reproducible reports"
+  ],
+  "independent_checks": [
+    "Reference counts and CTR from immutable source",
+    "Missing values use all impressions as denominator",
+    "Per-campaign aggregates reconcile to global totals",
+    "Anomaly claims have evidence and documented thresholds"
+  ]
+}

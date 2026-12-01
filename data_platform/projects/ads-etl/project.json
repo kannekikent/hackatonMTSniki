@@ -1,0 +1,53 @@
+{
+  "spec_version": "1.0",
+  "status": "design_only",
+  "project_id": "ads-etl",
+  "role": "engineer",
+  "implementation_stage": "C03",
+  "inputs": [
+    "data/raw/impressions.csv",
+    "data/raw/clicks.json",
+    "data/raw/campaigns.json"
+  ],
+  "allowed_paths": [
+    "src/",
+    "artifacts/",
+    "reports/"
+  ],
+  "protected_paths": [
+    "README.md",
+    "data/",
+    "schemas/",
+    "tests/",
+    ".git/",
+    "pyproject.toml",
+    "requirements.lock"
+  ],
+  "planned_files": [
+    "README.md",
+    "src/pipeline.py",
+    "src/normalize.py",
+    "data/raw/impressions.csv",
+    "data/raw/clicks.json",
+    "data/raw/campaigns.json",
+    "schemas/advertising.json",
+    "tests/test_pipeline.py"
+  ],
+  "expected_artifacts": [
+    "artifacts/daily_campaign.csv",
+    "reports/report.md",
+    "reports/metrics.json"
+  ],
+  "agent_actions": [
+    "Read CSV/JSON sources",
+    "Modify normalization and aggregation code",
+    "Run sandbox pipeline twice",
+    "Write deterministic output and report"
+  ],
+  "independent_checks": [
+    "Schema, keys, UTC and nonnegative amounts",
+    "Deduplicate by entity primary key before join",
+    "Conflicting duplicate rejected, exact duplicate removed",
+    "Two runs and shuffled inputs yield identical canonical output"
+  ]
+}
