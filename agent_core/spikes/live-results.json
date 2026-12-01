@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-02",
+  "timezone": "Asia/Yekaterinburg",
+  "source": "Live smoke executed by developer in local PowerShell; JSON output supplied in chat",
+  "code_commit": "dcd3300013f359f0048af98f6b937ceb606eb280",
+  "sdk": "gigachat==0.2.4",
+  "model": "GigaChat",
+  "command": "python -m agent_core.spikes.gigachat_smoke --confirm-freemium --ca-bundle ../gigachat-root-ca.crt --model GigaChat",
+  "events": [
+    {"event": "oauth", "ok": true, "seconds": 0.202},
+    {"event": "models", "ok": true, "seconds": 0.146},
+    {"models": ["GigaChat", "GigaChat-2", "GigaChat-2-Max", "GigaChat-2-Pro", "GigaChat-Max", "GigaChat-Max-preview", "GigaChat-Plus", "GigaChat-Pro", "GigaChat-Pro-preview", "GigaChat-preview", "Embeddings", "Embeddings-2", "EmbeddingsGigaR", "GigaEmbeddings-3B-2025-09"]},
+    {"event": "text_script_json", "ok": true, "seconds": 0.314},
+    {"event": "validated_text_script_json"},
+    {"event": "model_response", "call": 1, "seconds": 0.347},
+    {"event": "tool_completed"},
+    {"event": "model_response", "call": 2, "seconds": 0.217},
+    {"event": "validated_continuation", "missing": 2}
+  ],
+  "observed_operations": 5,
+  "generation_operations": 3,
+  "measured_stage_seconds_sum": 1.226,
+  "limitations": [
+    "Python source was parsed through AST, without executing generated code",
+    "Transport-level HTTP request count and token consumption were not captured",
+    "Live timeout, auth-error and concurrency-limit behavior was not intentionally triggered",
+    "Hackathon organizer permission, Python 3.11 execution and CI remain unconfirmed"
+  ]
+}
