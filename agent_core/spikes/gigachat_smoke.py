@@ -77,7 +77,7 @@ def main():
         ) as client:
             checked("oauth", client.get_token)
             models = checked("models", client.get_models)
-            available = [model.id for model in models.data]
+            available = [model.id_ for model in models.data]
             emit({"models": available})
             if args.model is None:
                 return 0
