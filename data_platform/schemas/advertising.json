@@ -1,0 +1,272 @@
+{
+  "schema_version": "1.0",
+  "dialect": "c01-relational-v1",
+  "description": "Closed fields; FK references target primary key. Empty table arrays allowed. Semantic rules in docs/SCHEMA.md and validation.py.",
+  "currency": "RUB",
+  "currency_scale": 1000000,
+  "tables": {
+    "users": {
+      "purpose": "Immutable synthetic audience profiles; no PII",
+      "primary_key": "user_id",
+      "fields": {
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "utc_timestamp"
+        },
+        "interest": {
+          "type": "string",
+          "enum": [
+            "games",
+            "shopping",
+            "travel"
+          ]
+        }
+      },
+      "foreign_keys": [],
+      "unique": []
+    },
+    "campaigns": {
+      "purpose": "Immutable campaign settings and total budget in micro-RUB",
+      "primary_key": "campaign_id",
+      "fields": {
+        "campaign_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "games",
+            "shopping",
+            "travel"
+          ]
+        },
+        "starts_at": {
+          "type": "string",
+          "format": "utc_timestamp"
+        },
+        "ends_at": {
+          "type": "string",
+          "format": "utc_timestamp"
+        },
+        "budget_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        }
+      },
+      "foreign_keys": [],
+      "unique": []
+    },
+    "rtb_requests": {
+      "purpose": "One synthetic auction opportunity, including lost auctions",
+      "primary_key": "request_id",
+      "fields": {
+        "request_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "requested_at": {
+          "type": "string",
+          "format": "utc_timestamp"
+        },
+        "device": {
+          "type": "string",
+          "enum": [
+            "mobile",
+            "desktop"
+          ]
+        },
+        "placement": {
+          "type": "string",
+          "enum": [
+            "feed",
+            "banner"
+          ]
+        },
+        "floor_price_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "auction_status": {
+          "type": "string",
+          "enum": [
+            "won",
+            "lost"
+          ]
+        }
+      },
+      "foreign_keys": [
+        {
+          "field": "user_id",
+          "table": "users"
+        }
+      ],
+      "unique": []
+    },
+    "impressions": {
+      "purpose": "One delivered impression with point-in-time context snapshot",
+      "primary_key": "impression_id",
+      "fields": {
+        "impression_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "request_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "campaign_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "shown_at": {
+          "type": "string",
+          "format": "utc_timestamp"
+        },
+        "device": {
+          "type": "string",
+          "enum": [
+            "mobile",
+            "desktop"
+          ]
+        },
+        "placement": {
+          "type": "string",
+          "enum": [
+            "feed",
+            "banner"
+          ]
+        },
+        "interest_snapshot": {
+          "type": "string",
+          "enum": [
+            "games",
+            "shopping",
+            "travel"
+          ]
+        },
+        "category_snapshot": {
+          "type": "string",
+          "enum": [
+            "games",
+            "shopping",
+            "travel"
+          ]
+        },
+        "publisher_category": {
+          "type": "string",
+          "nullable": true,
+          "enum": [
+            "news",
+            "sports",
+            "entertainment"
+          ]
+        },
+        "billed_cost_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        }
+      },
+      "foreign_keys": [
+        {
+          "field": "request_id",
+          "table": "rtb_requests"
+        },
+        {
+          "field": "user_id",
+          "table": "users"
+        },
+        {
+          "field": "campaign_id",
+          "table": "campaigns"
+        }
+      ],
+      "unique": [
+        [
+          "request_id"
+        ]
+      ]
+    },
+    "clicks": {
+      "purpose": "First deduplicated click per impression within 24 hours; target source only",
+      "primary_key": "click_id",
+      "fields": {
+        "click_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "impression_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "clicked_at": {
+          "type": "string",
+          "format": "utc_timestamp"
+        }
+      },
+      "foreign_keys": [
+        {
+          "field": "impression_id",
+          "table": "impressions"
+        }
+      ],
+      "unique": [
+        [
+          "impression_id"
+        ]
+      ]
+    },
+    "events": {
+      "purpose": "Post-impression view/conversion telemetry, excluded from CTR predictors",
+      "primary_key": "event_id",
+      "fields": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "impression_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "type": "string",
+          "enum": [
+            "view",
+            "conversion"
+          ]
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "utc_timestamp"
+        }
+      },
+      "foreign_keys": [
+        {
+          "field": "impression_id",
+          "table": "impressions"
+        }
+      ],
+      "unique": [
+        [
+          "impression_id",
+          "event_type"
+        ]
+      ]
+    }
+  }
+}
