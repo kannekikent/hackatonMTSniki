@@ -1,9 +1,11 @@
 import json
+import contextlib
+import io
 import unittest
 from types import SimpleNamespace
 
 from agent_core.spikes.gigachat_loop import SpikeError, run
-from agent_core.spikes.gigachat_smoke import verify_script
+from agent_core.spikes.gigachat_smoke import diagnose, verify_script
 
 
 class Message(SimpleNamespace):
@@ -21,6 +23,17 @@ def response(text="", name=None, arguments=None):
 
 
 class SpikeTests(unittest.TestCase):
+    def test_diagnostics_redacts_secrets_before_truncation(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            diagnose("script", "key-value token-value " + "x" * 3000,
+                     ("key-value", "token-value", None))
+        event = json.loads(output.getvalue())
+        self.assertNotIn("key-value", event["content"])
+        self.assertNotIn("token-value", event["content"])
+        self.assertEqual(event["content"].count("[REDACTED]"), 2)
+        self.assertEqual(len(event["content"]), 2000)
+
     def test_text(self):
         self.assertEqual(run("task", lambda _: response("done"), list().append), "done")
 

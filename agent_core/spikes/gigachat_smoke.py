@@ -31,6 +31,16 @@ def emit(event):
     print(json.dumps(event, ensure_ascii=False), flush=True)
 
 
+def diagnose(stage, content, secrets):
+    if not isinstance(content, str):
+        emit({"event": "model_output", "stage": stage, "content_type": type(content).__name__})
+        return
+    for secret in secrets:
+        if isinstance(secret, str) and secret:
+            content = content.replace(secret, "[REDACTED]")
+    emit({"event": "model_output", "stage": stage, "content": content[:2000]})
+
+
 def checked(name, operation):
     started = perf_counter()
     try:
@@ -78,6 +88,8 @@ def main():
     parser.add_argument("--confirm-freemium", action="store_true")
     parser.add_argument("--model", help="Model ID confirmed free in your account.")
     parser.add_argument("--ca-bundle", help="Trusted PEM CA bundle path.")
+    parser.add_argument("--diagnostics", action="store_true",
+                        help="Show model text with known credentials and OAuth token redacted.")
     args = parser.parse_args()
     if not args.confirm_freemium:
         parser.error("Verify Freemium, disable paid usage and pass --confirm-freemium.")
@@ -97,7 +109,9 @@ def main():
             auth_url="https://ngw.devices.sberbank.ru:9443/api/v2/oauth",
             max_retries=0,
         ) as client:
-            checked("oauth", client.get_token)
+            token = checked("oauth", client.get_token)
+            secrets = (credentials, getattr(token, "access_token", None),
+                       os.environ.get("GIGACHAT_ACCESS_TOKEN"))
             models = checked("models", client.get_models)
             available = [model.id_ for model in models.data]
             emit({"models": available})
@@ -124,6 +138,8 @@ def main():
                 ],
                 "temperature": 0,
             })).choices[0].message.content
+            if args.diagnostics:
+                diagnose("script", message, secrets)
             script_ok = True
             try:
                 verify_script(message)
@@ -137,6 +153,8 @@ def main():
                 'the result, return only JSON with integer key "missing".',
                 chat, emit, max_calls=2, require_tool=True,
             )
+            if args.diagnostics:
+                diagnose("continuation", answer, secrets)
             continuation = parse_json_object(answer, "invalid_continuation")
             if continuation != {"missing": 2}:
                 raise SpikeError("unexpected_continuation")
