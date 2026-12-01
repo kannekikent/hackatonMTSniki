@@ -1,0 +1,123 @@
+"""Opt-in, serial live checks. Run with --help for options."""
+
+import argparse
+import ast
+import json
+import logging
+import os
+from time import perf_counter
+
+from .gigachat_loop import SpikeError, run
+
+
+def request(operation):
+    from gigachat import exceptions
+    from httpx import HTTPError, TimeoutException
+
+    try:
+        return operation()
+    except (TimeoutException, TimeoutError):
+        raise SpikeError("timeout") from None
+    except exceptions.ResponseError as error:
+        status = error.status_code
+        reason = {401: "authentication_failed", 403: "access_denied",
+                  429: "rate_limited"}.get(status, "api_error")
+        raise SpikeError(f"{reason} ({status})") from None
+    except HTTPError:
+        raise SpikeError("transport_or_tls_error") from None
+
+
+def emit(event):
+    print(json.dumps(event, ensure_ascii=False), flush=True)
+
+
+def checked(name, operation):
+    started = perf_counter()
+    try:
+        result = request(operation)
+    except SpikeError:
+        emit({"event": name, "ok": False, "seconds": round(perf_counter() - started, 3)})
+        raise
+    emit({"event": name, "ok": True, "seconds": round(perf_counter() - started, 3)})
+    return result
+
+
+def verify_script(message):
+    try:
+        payload = json.loads(message)
+        if payload["marker"] != "A01_OK" or not ast.parse(payload["script"]).body:
+            raise ValueError
+    except (ValueError, KeyError, TypeError, SyntaxError):
+        raise SpikeError("invalid_script_json") from None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--confirm-freemium", action="store_true")
+    parser.add_argument("--model", help="Model ID confirmed free in your account.")
+    parser.add_argument("--ca-bundle", help="Trusted PEM CA bundle path.")
+    args = parser.parse_args()
+    if not args.confirm_freemium:
+        parser.error("Verify Freemium, disable paid usage and pass --confirm-freemium.")
+    credentials = os.environ.get("GIGACHAT_CREDENTIALS")
+    if not credentials:
+        emit({"error": "missing_GIGACHAT_CREDENTIALS", "requests": 0})
+        return 2
+
+    logging.disable(logging.CRITICAL)
+    try:
+        from gigachat import GigaChat
+
+        with GigaChat(
+            credentials=credentials, scope="GIGACHAT_API_PERS",
+            verify_ssl_certs=True, ca_bundle_file=args.ca_bundle, timeout=20,
+            base_url="https://gigachat.devices.sberbank.ru/api/v1",
+            auth_url="https://ngw.devices.sberbank.ru:9443/api/v2/oauth",
+            max_retries=0,
+        ) as client:
+            checked("oauth", client.get_token)
+            models = checked("models", client.get_models)
+            available = [model.id for model in models.data]
+            emit({"models": available})
+            if args.model is None:
+                return 0
+            if args.model not in available:
+                raise SpikeError("model_not_listed")
+
+            def chat(payload):
+                return request(lambda: client.chat({**payload, "model": args.model}))
+
+            message = checked("text_script_json", lambda: chat({
+                "messages": [{"role": "user", "content":
+                    'Return only JSON with marker "A01_OK" and script containing '
+                    'a short valid Python function that counts missing values.'}],
+                "temperature": 0,
+            })).choices[0].message.content
+            verify_script(message)
+            emit({"event": "validated_text_script_json"})
+            answer = run(
+                "Call count_missing with values [10,-1,3,-1,7]. After seeing "
+                'the result, return only JSON with integer key "missing".',
+                chat, emit, max_calls=2, require_tool=True,
+            )
+            try:
+                continuation = json.loads(answer)
+            except ValueError:
+                raise SpikeError("invalid_continuation") from None
+            if continuation != {"missing": 2}:
+                raise SpikeError("unexpected_continuation")
+            emit({"event": "validated_continuation", "missing": 2})
+    except SpikeError as error:
+        emit({"error": str(error)})
+        return 1
+    except ImportError:
+        emit({"error": "sdk_installation_required"})
+        return 1
+    except Exception:
+        emit({"error": "unexpected_sdk_or_configuration_error"})
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
