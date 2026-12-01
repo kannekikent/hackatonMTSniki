@@ -1,0 +1,32 @@
+{
+  "spec_version": "1.0",
+  "status": "design_only",
+  "public_phase": "dev",
+  "private_phase": "final",
+  "private_storage": "external_to_repository_and_agent_workspace",
+  "final_minimum_tasks": 15,
+  "tasks_per_role": 5,
+  "development_target_tasks": 15,
+  "freeze_before_tuning": true,
+  "final_reuse_after_tuning": false,
+  "grader": {
+    "module": "benchmark.grader",
+    "implementation_stage": "C04",
+    "signature": "grade(task_id: str, candidate_dir: Path, evaluation_dir: Path) -> dict",
+    "empty_checks_pass": false,
+    "executes_candidate_on_host": false
+  },
+  "candidate_mounts": [
+    "candidate",
+    "public_inputs"
+  ],
+  "forbidden_candidate_mounts": [
+    "evaluation_dir",
+    "grader",
+    "platform_source",
+    "secrets",
+    "docker_socket"
+  ],
+  "execution_owner": "B trusted sandbox controller",
+  "telemetry_owner": "B trusted event log"
+}
