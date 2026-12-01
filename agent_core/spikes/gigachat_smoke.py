@@ -42,13 +42,35 @@ def checked(name, operation):
     return result
 
 
-def verify_script(message):
+def parse_json_object(message, error_code):
+    if not isinstance(message, str) or not message.strip():
+        raise SpikeError(f"{error_code}: empty_response")
+    text = message.strip()
+    lines = text.splitlines()
+    if len(lines) >= 3 and lines[0].lower() in ("```json", "```") and lines[-1] == "```":
+        text = "\n".join(lines[1:-1])
     try:
-        payload = json.loads(message)
-        if payload["marker"] != "A01_OK" or not ast.parse(payload["script"]).body:
-            raise ValueError
-    except (ValueError, KeyError, TypeError, SyntaxError):
-        raise SpikeError("invalid_script_json") from None
+        payload = json.loads(text)
+    except ValueError:
+        raise SpikeError(f"{error_code}: malformed_json") from None
+    if not isinstance(payload, dict):
+        raise SpikeError(f"{error_code}: expected_object")
+    return payload
+
+
+def verify_script(message):
+    payload = parse_json_object(message, "invalid_script_json")
+    if payload.get("marker") != "A01_OK":
+        raise SpikeError("invalid_script_json: incorrect_marker")
+    script = payload.get("script")
+    if not isinstance(script, str) or not script.strip():
+        raise SpikeError("invalid_script_json: missing_script")
+    try:
+        tree = ast.parse(script)
+    except (ValueError, SyntaxError):
+        raise SpikeError("invalid_script_json: invalid_python_syntax") from None
+    if not any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) for node in tree.body):
+        raise SpikeError("invalid_script_json: missing_python_function")
 
 
 def main():
@@ -88,9 +110,16 @@ def main():
                 return request(lambda: client.chat({**payload, "model": args.model}))
 
             message = checked("text_script_json", lambda: chat({
-                "messages": [{"role": "user", "content":
-                    'Return only JSON with marker "A01_OK" and script containing '
-                    'a short valid Python function that counts missing values.'}],
+                "messages": [
+                    {"role": "system", "content":
+                     'Return one valid JSON object only. Use exactly the keys '
+                     '"marker" and "script". The marker must be "A01_OK". '
+                     'The script must be a JSON string containing Python source, '
+                     'with newlines escaped as \\n. Do not include explanations.'},
+                    {"role": "user", "content":
+                     'Write a short Python function count_missing(values) that '
+                     'returns the number of None elements in values.'},
+                ],
                 "temperature": 0,
             })).choices[0].message.content
             verify_script(message)
@@ -100,10 +129,7 @@ def main():
                 'the result, return only JSON with integer key "missing".',
                 chat, emit, max_calls=2, require_tool=True,
             )
-            try:
-                continuation = json.loads(answer)
-            except ValueError:
-                raise SpikeError("invalid_continuation") from None
+            continuation = parse_json_object(answer, "invalid_continuation")
             if continuation != {"missing": 2}:
                 raise SpikeError("unexpected_continuation")
             emit({"event": "validated_continuation", "missing": 2})

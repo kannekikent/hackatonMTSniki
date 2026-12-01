@@ -86,3 +86,23 @@ class SpikeTests(unittest.TestCase):
         verify_script(json.dumps({"marker": "A01_OK", "script": "def f(): return 1"}))
         with self.assertRaisesRegex(SpikeError, "invalid_script_json"):
             verify_script('{"marker":"A01_OK","script":"def"}')
+
+    def test_json_code_fence(self):
+        payload = json.dumps({"marker": "A01_OK", "script": "def f(): return 1"})
+        verify_script("```json\n" + payload + "\n```")
+
+    def test_script_validation_diagnostics_do_not_echo_model_text(self):
+        cases = [
+            ("secret-output", "malformed_json"),
+            (None, "empty_response"),
+            ("[]", "expected_object"),
+            ('{"marker":"secret-output"}', "incorrect_marker"),
+            ('{"marker":"A01_OK","script":2}', "missing_script"),
+            ('{"marker":"A01_OK","script":"# secret-output"}', "missing_python_function"),
+            ('{"marker":"A01_OK","script":"def secret-output"}', "invalid_python_syntax"),
+        ]
+        for message, reason in cases:
+            with self.subTest(reason=reason), self.assertRaises(SpikeError) as caught:
+                verify_script(message)
+            self.assertEqual(str(caught.exception), "invalid_script_json: " + reason)
+            self.assertNotIn("secret-output", str(caught.exception))
