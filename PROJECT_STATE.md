@@ -20,7 +20,7 @@ INIT-01/02/03/04 завершены в пределах bootstrap/governance. PR
 |---|---|---|
 | IN PROGRESS (выдана) | [A02 #9](https://github.com/kannekikent/hackatonMTSniki/issues/9), @lit-kostyan | 3–4 декабря: SDK adapter, bounded runtime, run_agent, offline tests; зависит от A01 и ADR-002 |
 | IN PROGRESS (выдана) | [B02 #10](https://github.com/kannekikent/hackatonMTSniki/issues/10), @flidwsws | 3–4 декабря: migrations, API, worker/lease, digest; зависит от B01 |
-| IN PROGRESS (выдана) | [C02 #11](https://github.com/kannekikent/hackatonMTSniki/issues/11), @duckl1ngg | 3–5 декабря: generator, runnable ads-analytics, dev task и минимальный независимый Analyst grader; зависит от C01 |
+| IN PROGRESS (выдана) | [C02 #12](https://github.com/kannekikent/hackatonMTSniki/issues/12), @duckl1ngg | 3–5 декабря: generator, runnable ads-analytics, dev task и минимальный независимый Analyst grader; зависит от C01 |
 
 Решение координатора: минимальный Analyst grader переносится из C04 в C02 без изменения contracts v1. C04 сохраняет ETL/ML, private final и полный набор. ADR-002 принят: официальный SDK, собственный последовательный runtime, один поток; LangChain/LangGraph/OpenHands пока не используются.
 
@@ -39,3 +39,6 @@ A02+B02+C02 необходимы, но недостаточны: A03 Analyst т�
 - 10–11 декабря: исправления до freeze; 11–12: независимая оценка после freeze; 13–14: защита. Требования трёх ролей и 15 final задач сохраняются.
 
 Защита main прочитана через API: contracts-and-scope остаётся обязательной; active ruleset Coordinator-only merge #28418848 существует. COORD-02 не меняет protection/rulesets и не выполняет merge. Общий срок 1–14 декабря, владелец kannekikent только координирует. Квоты участников неизвестны; реальные квоты текущей сессии — в отчёте с временем измерения, не прежняя оценка 70%.
+
+C02 #12 создан @duckl1ngg параллельно с COORD-02 (рабочая ветка c/C02-analytics, срок исполнителя 4 декабря). Первоначальный координаторский #11 закрыт как дубликат #12, не как выполненная задача; #12 назначен duckl1ngg. A02 #9 и B02 #10 созданы координатором.
+
