@@ -65,4 +65,3 @@ PR #13/#14 при начале COORD-03 не объединены; перед CO
 Временный compatibility workflow теперь привязан к PR number=13. Target b02 использует fc92833d513b3baab93da311d40a3e1c3cbc102c; дополнительный b02-c02 — тот же B02 + C02 0bdc994056b696d47ebb50094bb03f2fec553779. Это независимые immutable snapshots. b02 / ... и b02-c02 / ... не делать required на обычных PR. Наличие successful B02 не означает успешный C02: фактические результаты каждого target и ограничения фиксируются отдельно в COORD-04-report.txt.
 
 Резервный ручной запуск COORD-04: workflow_dispatch этих же workflows требует immutable base_sha; source остаётся github.sha события dispatch. Contracts dispatch выполняет author/branch/scope с github.actor/ref_name и base_sha, а не пропускает их. Для PR #13 ручной B02 compatibility запускает оба фиксированных target. API не позволяет трактовать старые PASS как проверку нового SHA.
-
