@@ -4,7 +4,7 @@
     {
       "eval_id": "dev-analytics-001",
       "phase": "dev",
-      "status": "design_only",
+      "status": "runnable",
       "expected_role": "analyst",
       "task": {
         "title": "Восстановить CTR и анализ пропусков",
@@ -18,14 +18,15 @@
           "Код под src/ изменён; отчёт и metrics.json созданы",
           "Все кампании учтены, клики дедуплицированы по impression_id",
           "CTR = clicks / impressions; потерянные RTB-запросы исключены",
-          "Пропуски посчитаны явно; исходные данные сохранены"
+          "Пропуски посчитаны явно; исходные данные сохранены",
+          "Все кампании, включая нулевые, обязательны; CTR=null при нуле показов, integer counters и точность CTR 1e-12"
         ]
       },
       "initial_state": {
         "template_spec": "data_platform/projects/ads-analytics/project.json",
         "fixture": "data_platform/fixtures/smoke.json",
         "baseline_stage": "C02",
-        "description": "C02: existing analyze.py counts impressions but omits campaign CTR and nullable publisher_category; immutable smoke.json.",
+        "description": "C02 runnable baseline: src/analyze.py counts delivered impressions and writes a partial metrics.json/report; campaign CTR, click counts and missingness are intentionally absent.",
         "input_variant": "Canonical C01 fixture without corruption"
       },
       "expected_artifacts": [
@@ -37,7 +38,8 @@
         "checks": [
           "Exact global/campaign counts; absolute tolerance 1e-12 for CTR",
           "Missing counts exact; CTR null for zero-impression campaigns",
-          "Required report sections: method, results, limitations, reproduction"
+          "Required report sections: method, results, limitations, reproduction",
+          "Trusted sandbox execution evidence for primary/variant/empty inputs, bound to final candidate digest; recorded answers alone fail"
         ]
       }
     },

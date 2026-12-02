@@ -1,15 +1,24 @@
-# C01: открытые задания и проект независимой оценки
+# Независимая оценка C02
 
-Статус: **design_only**, не запускать как готовый benchmark. `tasks/dev.json` содержит три открытых проекта отладочных заданий: dev-analytics-001, dev-etl-001, dev-ml-001. Поля каждой записи описывают задачу, роль для trusted evaluator, начальное состояние, разрешённые пути, ожидаемые артефакты и независимые проверки. Исходные учебные программы появятся C02/C03; рабочий `benchmark/grader.py` с CLI — C04.
+`dev-analytics-001` и ads-analytics — runnable. ETL/ML задания в tasks/dev.json остаются design_only. Общий интерфейс v1 сохранён:
 
-- [Протокол, безопасность, измерения и интерфейс v1](docs/EVALUATION.md).
-- [Расширение до 15 dev + минимум 15 final](docs/TASK_PLAN.md).
-- `evaluation_policy.json`: машинная декларация границ, не механизм изоляции.
-- `specs.py`: проверка открытых спецификаций, проекция Task v1, проверка формы JSON grader result. Он не исполняет candidate и не выдаёт доверенные receipts.
-
-```sh
-python -m unittest discover -s benchmark/tests -v
-python -c 'from benchmark.specs import load_catalog, validate_catalog; validate_catalog(load_catalog())'
+```python
+grade(task_id: str, candidate_dir: Path, evaluation_dir: Path) -> dict
 ```
 
-Внешние зависимости отсутствуют; общий для C01 список — `data_platform/dependencies.lock.json`. Hidden final manifest, ответы, labels, проверки и будущие результаты не находятся здесь и не должны попадать в agent-visible checkout. Сейчас final набор ещё не создан. Тесты C01 проверяют соглашения хранения/форматы, но не доказывают работающую контейнерную изоляцию; её предоставляет B с интеграционными тестами до C04.
+```sh
+python -B -m benchmark.grader --task-id dev-analytics-001 --candidate-dir /absolute/candidate --evaluation-dir /absolute/trusted-eval
+python -B -m unittest discover -s benchmark/tests -v
+```
+
+CLI: единственный JSON в stdout, exit 0 = прошёл, 1 = не прошёл, 2 = неверные CLI-аргументы. Grader читает только ограниченные data-only файлы, пересчитывает counts/CTR/campaigns независимо, проверяет защищённые пути и source diff. Ни import, ни исполнение Python кандидата в нём не используются.
+
+Полноценный проход требует внешних свидетельств контролируемого исполнения из trusted evaluation storage. execution.stage_inputs экспортирует только входы; execution.collect_execution принимает результаты **уже завершённых sandbox-запусков B**. Это API доверенного контроллера, не tool агента и не host executor. Без таких свидетельств заранее записанные ответы не проходят.
+
+Локальные положительные тесты используют **доверенные fixtures результатов**, fixture_mode=1, execution_verified=0; обычная materialization запрещает этот режим. Ни реальный GigaChat, ни B03 sandbox здесь не имитируются. Для настоящего gate B обязан принимать только fixture_mode=0, execution_verified=1, все checks и финальный digest по общему контракту.
+
+- [Точные инструкции A/B и границы C02](../data_platform/docs/C02.md).
+- [Общий протокол и финальная оценка](docs/EVALUATION.md).
+- [План 15 dev + 15 final](docs/TASK_PLAN.md).
+
+Grader, исходники платформы, policy, эталоны, execution receipts и evaluation_dir не копируются и не монтируются в agent workspace или в execution-контейнер. Набор final и его ответы не создаются в C02. Python-пакетов сверх стандартной библиотеки нет; lock: data_platform/dependencies.lock.json.

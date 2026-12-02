@@ -1,1 +1,1 @@
-"""Synthetic advertising design and small C01 fixtures; no production data."""
+"""Synthetic advertising schemas, reproducible datasets and educational baselines."""

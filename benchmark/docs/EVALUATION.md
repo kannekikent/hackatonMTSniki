@@ -1,8 +1,8 @@
-# Независимая оценка: проект C01
+# Независимая оценка: протокол C01 и реализация C02
 
 ## Контракт без изменений v1
 
-Будущая реализация C04:
+C02 реализует этот интерфейс для dev-analytics-001; ETL/ML/final остаются C04. Точные команды и границы B03: [C02](../../data_platform/docs/C02.md).
 
 ```python
 grade(task_id: str, candidate_dir: Path, evaluation_dir: Path) -> dict
@@ -22,7 +22,7 @@ grade(task_id: str, candidate_dir: Path, evaluation_dir: Path) -> dict
 
 Это пример формы ошибки, не результат прогона. `checks` — именованные уникальные проверки; passed = bool(checks) AND all(check.passed). Пустые проверки не проходят. Metrics — только конечные JSON-числа, без bool/NaN/Infinity. Для неопределимой AUC значение опускается, причина — в check/detail (если AUC обязательна, check падает). Произвольные поля/receipt/status от кандидата не принимаются. `validate_grade_result` проверяет только структуру существующего контракта; доверие к происхождению обеспечивает B. Telemetry с null хранится отдельно от числовых metrics.
 
-CLI C04 планируется как `python -m benchmark.grader --task-id ... --candidate-dir ... --evaluation-dir ...`; единственный JSON в stdout, диагностика в stderr без приватных значений. Предлагаемые exit codes: 0 прошёл, 1 корректная оценка с failed checks, 2 ошибка инфраструктуры/протокола. B в любом случае проверяет exit code, форму и passed; ни один exception/timeout не становится успехом. Эти CLI-детали — предложение C01 для B, ещё не реализованный интерфейс.
+CLI C04 планируется как `python -m benchmark.grader --task-id ... --candidate-dir ... --evaluation-dir ...`; единственный JSON в stdout, диагностика в stderr без приватных значений. Предлагаемые exit codes: 0 прошёл, 1 корректная оценка с failed checks, 2 ошибка инфраструктуры/протокола. B в любом случае проверяет exit code, форму и passed; ни один exception/timeout не становится успехом. В C02 реализованы CLI-аргументы, JSON stdout, exit 0/1 для passed/failed и exit 2 для ошибок аргументов; инфраструктурные/небезопасные данные дают failed check, не успех.
 
 ## Три домена доверия
 
@@ -40,7 +40,7 @@ Engineer: независимая canonical normalization/dedup/aggregation; то
 
 ML Engineer: grader выравнивает predictions по ID, проверяет exact coverage/finite [0,1], пересчитывает ROC-AUC/log loss по собственным labels; сравнивает с frozen baseline. Проверяет provenance allowlist и временные границы через trusted harness и black-box perturbations, а не только feature_manifest. Тесты leakage включают изменение outcomes при неизменных features, обучение на train без будущих IDs и новый prediction-only набор. Статический поиск имён колонок сам по себе недостаточен. Финальный test один раз после выбора по validation. Smoke threshold в dev-ml-001 — диагностический, не требование улучшить полноценную ML-модель в C01.
 
-Перед готовностью C04: good/bad/data-only malicious fixtures, отказ при пустых checks, отсутствие зависимостей от порядка файлов, одинаковые результаты двух независимых оценок, отказ при edited tests/нет code diff, symlinks/oversize/path traversal, changed digest и недоступность private mounts/сети из candidate. Эти проверки ещё не исполнены: C01 содержит тесты схем/спецификаций, а не готовый secure runner.
+Перед готовностью C04: good/bad/data-only malicious fixtures, отказ при пустых checks, отсутствие зависимостей от порядка файлов, одинаковые результаты двух независимых оценок, отказ при edited tests/нет code diff, symlinks/oversize/path traversal, changed digest и недоступность private mounts/сети из candidate. В C02 добавлены data-only unit tests для большинства перечисленных отказов и evidence binding; настоящий secure runner/контейнерные проверки остаются B03. Положительные fixtures не означают исполнение candidate.
 
 ## Полный успех и метрики прогона
 
@@ -63,6 +63,6 @@ Public dev разрешает читать тесты/ответы для отл
 ## Открытые вопросы A/B
 
 - B: подтвердить передачу immutable snapshot и раздельный candidate execution / evaluator; realpath/mount/output лимиты и atomic artifact transfer. Digest алгоритм остаётся ответственностью B02; его не переопределяем здесь.
-- B: согласовать CLI exit codes и маппинг eval ID → runtime UUID, базовые SHA учебных репозиториев и фильтр копирования файлов. Не планировать запуск design_only.
+- B: согласовать CLI exit codes и маппинг eval ID → runtime UUID, базовые SHA учебных репозиториев и фильтр копирования файлов. Запускать только runnable ads-analytics; ETL/ML design_only не запускать.
 - A: подтвердить отсутствие expected_role/eval metadata в prompt, журналирование plan/calls/repair и передачу только sanitized gate feedback.
 - A/B: согласовать определение experiment_attempts и provider usage/cost null; grader не пишет backend status. Общих изменений контрактов C01 не требует.

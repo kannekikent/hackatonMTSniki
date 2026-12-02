@@ -1,6 +1,6 @@
 {
   "spec_version": "1.0",
-  "status": "design_only",
+  "status": "runnable",
   "project_id": "ads-analytics",
   "role": "analyst",
   "implementation_stage": "C02",
@@ -41,6 +41,19 @@
     "Reference counts and CTR from immutable source",
     "Missing values use all impressions as denominator",
     "Per-campaign aggregates reconcile to global totals",
-    "Anomaly claims have evidence and documented thresholds"
+    "Anomaly claims have evidence and documented thresholds",
+    "All controlled sandbox runs bound to candidate snapshot; fixture mode disabled by default"
+  ],
+  "template_dir": "data_platform/projects/ads-analytics/template",
+  "materializer": "python -m data_platform.materialize --destination <outside-repo> --evaluation-dir <separate-trusted-dir>",
+  "execution_argv": [
+    "python",
+    "-I",
+    "-B",
+    "src/analyze.py",
+    "--input",
+    "data/smoke.json",
+    "--output-dir",
+    "reports"
   ]
 }
