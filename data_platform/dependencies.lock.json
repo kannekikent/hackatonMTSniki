@@ -2,6 +2,7 @@
   "lock_version": 1,
   "python_target": "3.11",
   "third_party_dependencies": [],
-  "rationale": "C01 uses standard library only: json, datetime, uuid, hashlib, math, unittest. No NumPy/Pandas/sklearn/CatBoost/Faker/pytest installed or required. Future stages select exact pins only after actual use and smoke tests.",
-  "python_license": "PSF-2.0"
+  "rationale": "C01/C02 use Python 3.11 standard library only. No third-party Python packages required.",
+  "python_license": "PSF-2.0",
+  "tested_python": "3.11.18"
 }

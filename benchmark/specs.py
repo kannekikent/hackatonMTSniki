@@ -1,4 +1,4 @@
-"""Small validators for C01 metadata, not a candidate executor or grader."""
+"""Validators for C01/C02 metadata and the existing v1 JSON boundary."""
 import json
 import math
 import re
@@ -42,8 +42,8 @@ def validate_catalog(catalog):
         if not re.fullmatch(r"dev-(analytics|etl|ml)-\d{3}", eval_id) or eval_id in seen:
             raise ValueError("invalid or duplicate eval ID")
         seen.add(eval_id)
-        if entry["phase"] != "dev" or entry["status"] != "design_only":
-            raise ValueError("C01 catalog contains public dev designs only")
+        if entry["phase"] != "dev" or entry["status"] not in ("design_only", "runnable"):
+            raise ValueError("catalog contains public dev tasks only")
         task = entry["task"]
         if set(task) != TASK_FIELDS or task["project_id"] not in roles:
             raise ValueError("runtime Task fields/project")
@@ -56,6 +56,8 @@ def validate_catalog(catalog):
             raise ValueError("missing acceptance")
         project_file = ROOT / "data_platform" / "projects" / task["project_id"] / "project.json"
         project = json.loads(project_file.read_text())
+        if entry["status"] != project["status"]:
+            raise ValueError("task and project readiness differ")
         if task["allowed_paths"] != project["allowed_paths"]:
             raise ValueError("allowed paths differ from project policy")
         for path in task["allowed_paths"]:

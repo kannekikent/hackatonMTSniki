@@ -15,3 +15,7 @@
 Runtime target Python 3.11, [Python license](https://docs.python.org/3.11/license.html) PSF-2.0. C01 использует json, datetime, uuid, hashlib, math, pathlib, argparse, re и unittest стандартной библиотеки; внешних Python-пакетов нет. `data_platform/dependencies.lock.json` фиксирует пустой third-party набор; точную patch-версию Python каждого запуска записывать в отчёт. Не заявлять, что библиотеки установлены/проверены, если они только рассматриваются.
 
 Для C02/C03 рассматриваются NumPy/Pandas (BSD-3-Clause), scikit-learn (BSD-3-Clause), CatBoost (Apache-2.0), pytest (MIT), Faker (MIT). Это кандидаты из задания, а не зависимости C01 и не выбранные версии. Устанавливать/фиксировать точные версии и транзитивный lock только после выбора реально используемого инструмента и smoke test на Python 3.11. Большая модель, платный API и загрузка чужого dataset C01 не нужны. Внешних вызовов GigaChat и ML-экспериментов C01 не выполняет.
+
+## C02 runtime
+
+C02 также использует только Python 3.11 standard library, сторонние зависимости не добавлены. Все тесты запущены непосредственно на Python 3.11.18 (PSF-2.0). Локальная переносимая сборка и проверенный SHA256 задокументированы в [C02](C02.md); интерпретатор не хранится в Git. Контейнерный образ для execution фиксирует B03.

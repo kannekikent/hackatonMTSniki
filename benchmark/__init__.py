@@ -1,1 +1,1 @@
-"""Public C01 task specifications; the independent grader is planned for C04."""
+"""Public task metadata and the independent C02 advertising analytics grader."""
