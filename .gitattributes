@@ -1,0 +1,3 @@
+# Fixture byte hashes are defined on LF bytes, including Windows checkouts.
+data_platform/fixtures/*.json text eol=lf
+*.sh text eol=lf
