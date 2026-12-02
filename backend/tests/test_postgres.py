@@ -1,0 +1,222 @@
+"""Opt-in tests against an isolated, disposable PostgreSQL instance."""
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from hashlib import sha256
+import os
+from threading import Barrier
+from unittest import TestCase, skipUnless
+from unittest.mock import patch
+from uuid import UUID, uuid4
+
+from fastapi.testclient import TestClient
+from psycopg.errors import InsufficientPrivilege, UniqueViolation
+from psycopg.rows import dict_row
+
+from contracts.types import AgentOutcome, Status
+from database import DatabaseSettings, read_password
+from main import app
+from migrate import migrate
+from projects import FIXTURE_ID
+from worker import LostLease, Queue, acquire_worker, tick
+
+
+@skipUnless(os.environ.get("B02_PG_INTEGRATION") == "1", "requires the isolated B02 PostgreSQL database")
+class PostgresTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.admin = DatabaseSettings(
+            "127.0.0.1", int(os.environ.get("B02_TEST_PORT", "55432")),
+            "mts_platform", "mts_platform", read_password("B02_TEST_ADMIN_FILE"),
+        )
+        cls.app_settings = replace(cls.admin, user="mts_app",
+                                   password=read_password("B02_TEST_APP_FILE"))
+        with cls.admin.connect() as db:
+            if db.execute("SELECT to_regclass('mts.tasks')").fetchone()[0] is not None:
+                raise RuntimeError("Integration tests require a clean, disposable PostgreSQL volume.")
+        migrate(cls.admin, cls.app_settings.password)
+
+    def setUp(self):
+        with self.admin.connect() as db:
+            db.execute("TRUNCATE mts.tasks, mts.runs, mts.events, mts.comments, mts.artifacts")
+        self.enterContext(patch.dict(os.environ, {"B02_FIXTURE_MODE": "1"}))
+        self.enterContext(patch("main.DatabaseSettings.from_env", return_value=self.app_settings))
+        self.client = self.enterContext(TestClient(app))
+        self.db = self.enterContext(self.app_settings.connect(autocommit=True, row_factory=dict_row))
+        self.queue = Queue(self.db)
+
+    def create(self, title="Test"):
+        response = self.client.post("/api/v1/tasks", json={
+            "title": title, "description": "Synthetic integration input", "project_id": FIXTURE_ID,
+        })
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()["task_id"]
+
+    def task(self, task_id):
+        return self.client.get(f"/api/v1/tasks/{task_id}").json()
+
+    def run_view(self, run_id):
+        return self.client.get(f"/api/v1/runs/{run_id}").json()
+
+    def test_clean_schema_and_repeat_migration_preserves_data(self):
+        task_id = self.create()
+        migrate(self.admin, self.app_settings.password)
+        with self.admin.connect() as db:
+            self.assertEqual(db.execute("SELECT version FROM mts.schema_migrations").fetchall(),
+                             [("001_platform.sql",)])
+        self.assertEqual(self.task(task_id)["status"], "queued")
+
+    def test_app_user_cannot_create_or_modify_admin_tables(self):
+        row = self.db.execute("""
+            SELECT current_user AS app_role, rolsuper,
+                   has_schema_privilege(current_user, 'mts', 'CREATE') AS can_create,
+                   has_database_privilege(current_user, current_database(), 'TEMP') AS can_temp
+            FROM pg_roles WHERE rolname = current_user
+        """).fetchone()
+        self.assertEqual(row, {"app_role": "mts_app", "rolsuper": False,
+                               "can_create": False, "can_temp": False})
+        for statement in (
+            "CREATE TABLE mts.unauthorized (id int)",
+            "CREATE TABLE public.unauthorized (id int)",
+            "SELECT * FROM mts.schema_migrations",
+            "DELETE FROM mts.tasks",
+        ):
+            with self.assertRaises(InsufficientPrivilege):
+                self.db.execute(statement)
+
+    def test_creation_trusted_config_and_stable_list_filters(self):
+        one, two, three = [self.create(title) for title in ("One", "Two", "Three")]
+        projects = self.client.get("/api/v1/projects").json()["items"]
+        self.assertIn(FIXTURE_ID, {project["project_id"] for project in projects})
+        row = self.db.execute("SELECT allowed_paths, acceptance FROM mts.tasks WHERE task_id = %s",
+                              (one,)).fetchone()
+        self.assertEqual(row["allowed_paths"], ["reports/"])
+        self.assertTrue(row["acceptance"])
+        response = self.client.get(f"/api/v1/tasks?limit=1&offset=1&status=queued&project_id={FIXTURE_ID}")
+        self.assertEqual([item["task_id"] for item in response.json()["items"]], [two])
+        self.assertEqual(self.client.get("/api/v1/tasks?status=failed").json()["items"], [])
+        self.assertEqual(self.client.get(f"/api/v1/tasks/{three}").json()["run_id"], None)
+        self.assertEqual(self.client.get(f"/api/v1/tasks/{uuid4()}").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/v1/runs/{uuid4()}").status_code, 404)
+
+    def test_atomic_claim_and_independent_worker_lock(self):
+        first, second = self.create("First"), self.create("Second")
+        self.assertTrue(acquire_worker(self.db))
+        with self.app_settings.connect(autocommit=True, row_factory=dict_row) as other:
+            self.assertFalse(acquire_worker(other))
+        self.db.execute("SELECT pg_advisory_unlock_all()")
+        with self.app_settings.connect(autocommit=True, row_factory=dict_row) as other:
+            self.assertTrue(acquire_worker(other))
+
+        barrier = Barrier(2)
+
+        def claim():
+            with self.app_settings.connect(autocommit=True, row_factory=dict_row) as db:
+                barrier.wait(timeout=5)
+                return Queue(db).claim(FIXTURE_ID)
+
+        with ThreadPoolExecutor(2) as pool:
+            jobs = list(pool.map(lambda _: claim(), range(2)))
+        self.assertEqual([job.task.task_id for job in jobs if job], [first])
+        self.assertEqual(self.task(first)["status"], "routing")
+        self.assertEqual(self.task(second)["status"], "queued")
+        self.assertIsNone(self.queue.claim(FIXTURE_ID))
+
+    def test_lease_fencing_and_recovery(self):
+        task_id = self.create()
+        job = self.queue.claim(FIXTURE_ID)
+        self.queue.recover()
+        self.assertEqual(self.task(task_id)["status"], "routing")
+        self.assertFalse(self.queue.renew(job))
+        self.db.execute("UPDATE mts.runs SET lease_expires_at = clock_timestamp() WHERE run_id = %s",
+                        (job.run_id,))
+        with self.assertRaises(LostLease):
+            self.queue.advance(job, Status.RUNNING)
+        self.queue.recover()
+        self.queue.recover()
+        self.assertEqual(self.run_view(job.run_id)["result"]["error"], "lease_expired")
+        self.assertEqual(self.task(task_id)["status"], "failed")
+        self.assertIsNone(self.queue.claim(FIXTURE_ID))
+
+    def test_stale_lease_respects_committed_cancellation(self):
+        task_id = self.create()
+        job = self.queue.claim(FIXTURE_ID)
+        self.assertEqual(self.client.post(f"/api/v1/tasks/{task_id}/cancel").status_code, 202)
+        self.db.execute("UPDATE mts.runs SET lease_expires_at = clock_timestamp() WHERE run_id = %s",
+                        (job.run_id,))
+        self.queue.recover()
+        self.assertEqual(self.task(task_id)["status"], "cancelled")
+        self.assertEqual(self.run_view(job.run_id)["result"]["error"], "cancel_requested")
+
+    def test_queued_cancel_is_separate_and_terminal_is_immutable(self):
+        task_id = self.create()
+        url = f"/api/v1/tasks/{task_id}/cancel"
+        self.assertEqual(self.client.post(url).status_code, 202)
+        self.assertEqual(self.client.post(url).json()["status"], "queued")
+        self.assertIsNone(self.queue.claim(FIXTURE_ID))
+        self.queue.recover()
+        self.assertEqual(self.task(task_id)["status"], "cancelled")
+        self.assertIsNone(self.task(task_id)["run_id"])
+        self.assertEqual(self.client.post(url).status_code, 409)
+
+    def test_active_cancel_wins_and_event_pages_are_monotonic(self):
+        task_id = self.create()
+        job = self.queue.claim(FIXTURE_ID)
+        for target in (Status.RUNNING, Status.VALIDATING, Status.RUNNING):
+            self.assertTrue(self.queue.advance(job, target))
+        with self.assertRaises(ValueError):
+            self.queue.advance(job, Status.READY)
+        response = self.client.post(f"/api/v1/tasks/{task_id}/cancel")
+        self.assertEqual((response.status_code, response.json()["status"]), (202, "running"))
+        self.queue.finish_failure(job, "runner_error")
+        self.assertEqual(self.run_view(job.run_id)["status"], "cancelled")
+        url = f"/api/v1/runs/{job.run_id}/events"
+        first = self.client.get(url + "?limit=2").json()
+        second = self.client.get(url + "?after=2&limit=100").json()
+        self.assertEqual((first["next_after"], second["next_after"]), (2, 5))
+        self.assertEqual([event["seq"] for event in first["items"] + second["items"]], list(range(1, 6)))
+        self.assertEqual(second["items"][-1]["data"]["status"], "cancelled")
+        self.assertEqual(self.client.get(url + "?after=5").json(), {"items": [], "next_after": 5})
+        with self.assertRaises(UniqueViolation):
+            self.db.execute("""
+                INSERT INTO mts.events (run_id, seq, kind, message, data)
+                VALUES (%s, 1, 'status', 'duplicate', '{}')
+            """, (job.run_id,))
+
+    def test_fake_success_does_not_publish_ready_and_failure_is_sanitized(self):
+        first = self.create()
+        self.assertTrue(tick(self.queue, lambda *_: AgentOutcome(True, None)))
+        task = self.task(first)
+        self.assertEqual(task["status"], "failed")
+        self.assertEqual(self.run_view(task["run_id"])["result"]["outcome"]["succeeded"], False)
+        review = self.client.post(f"/api/v1/tasks/{first}/review",
+                                  json={"decision": "accept", "comment": "Review"})
+        self.assertEqual(review.status_code, 409)
+
+        second = self.create()
+
+        def failing(*_):
+            raise RuntimeError("private runner details")
+
+        tick(self.queue, failing)
+        run_id = self.task(second)["run_id"]
+        self.assertEqual(self.run_view(run_id)["result"]["error"], "runner_error")
+        self.assertNotIn("private", self.client.get(f"/api/v1/runs/{run_id}/events").text)
+
+    def test_artifacts_are_accessed_by_run_and_ids_only(self):
+        task_id = self.create()
+        tick(self.queue)
+        run_id = UUID(self.task(task_id)["run_id"])
+        artifact_id, content = uuid4(), b"<script>sample</script>"
+        url = f"/api/v1/runs/{run_id}/artifacts"
+        self.assertEqual(self.client.get(url).json(), {"items": []})
+        with self.admin.connect() as db:
+            db.execute("""
+                INSERT INTO mts.artifacts (artifact_id, run_id, name, media_type, size_bytes, sha256, content)
+                VALUES (%s, %s, 'report.html', 'text/html', %s, %s, %s)
+            """, (artifact_id, run_id, len(content), sha256(content).hexdigest(), content))
+        response = self.client.get(f"{url}/{artifact_id}")
+        self.assertEqual(response.content, content)
+        self.assertEqual(response.headers["content-type"], "application/octet-stream")
+        self.assertIn("attachment", response.headers["content-disposition"])
+        self.assertEqual(self.client.get(f"/api/v1/runs/{uuid4()}/artifacts/{artifact_id}").status_code, 404)

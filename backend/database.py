@@ -22,33 +22,41 @@ class DatabaseSettings:
         except ValueError:
             raise RuntimeError("POSTGRES_PORT must be an integer from 1 to 65535") from None
 
-        password_file = os.environ.get("POSTGRES_PASSWORD_FILE")
-        if not password_file:
-            raise RuntimeError("Set POSTGRES_PASSWORD_FILE to the local database secret")
-        try:
-            password = Path(password_file).read_text(encoding="utf-8").rstrip("\r\n")
-        except (OSError, UnicodeError):
-            raise RuntimeError("POSTGRES_PASSWORD_FILE must be a readable UTF-8 file") from None
-        if not password or "\n" in password or "\x00" in password:
-            raise RuntimeError("POSTGRES_PASSWORD_FILE must contain a single nonempty password")
-
         return cls(
             host=os.environ.get("POSTGRES_HOST", "127.0.0.1"),
             port=port,
             name=os.environ.get("POSTGRES_DB", "mts_platform"),
-            user=os.environ.get("POSTGRES_USER", "mts_platform"),
-            password=password,
+            user=os.environ.get("POSTGRES_USER", "mts_app"),
+            password=read_password("POSTGRES_PASSWORD_FILE"),
         )
 
-    def check(self) -> None:
-        with psycopg.connect(
+    def connect(self, *, autocommit=False, timeout_ms=5000, row_factory=None):
+        options = {"row_factory": row_factory} if row_factory else {}
+        return psycopg.connect(
             host=self.host,
             port=self.port,
             dbname=self.name,
             user=self.user,
             password=self.password,
             connect_timeout=2,
-            options="-c statement_timeout=1500",
-            autocommit=True,
-        ) as connection:
+            options=f"-c statement_timeout={timeout_ms} -c timezone=UTC",
+            autocommit=autocommit,
+            **options,
+        )
+
+    def check(self) -> None:
+        with self.connect(autocommit=True, timeout_ms=1500) as connection:
             connection.execute("SELECT 1").fetchone()
+
+
+def read_password(variable: str) -> str:
+    password_file = os.environ.get(variable)
+    if not password_file:
+        raise RuntimeError(f"Set {variable} to the local database secret")
+    try:
+        password = Path(password_file).read_text(encoding="utf-8").rstrip("\r\n")
+    except (OSError, UnicodeError):
+        raise RuntimeError(f"{variable} must be a readable UTF-8 file") from None
+    if not password or "\n" in password or "\x00" in password:
+        raise RuntimeError(f"{variable} must contain a single nonempty password")
+    return password

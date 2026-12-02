@@ -1,0 +1,240 @@
+import argparse
+from dataclasses import dataclass
+from importlib import import_module
+import os
+import signal
+from threading import Event as StopEvent
+from uuid import UUID, uuid4
+
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from contracts.types import (
+    AgentOutcome, EventSink, GatePort, RunContext, Status, Task, ToolPort, can_transition,
+)
+from database import DatabaseSettings
+from projects import FIXTURE_ID
+
+
+WORKER_LOCK = 20917102
+CLAIM_LOCK = 20917103
+
+
+class LostLease(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Job:
+    run_id: UUID
+    token: UUID
+    task: Task
+    base_commit_sha: str | None
+
+    def context(self) -> RunContext:
+        if self.base_commit_sha is None:
+            raise ValueError("A trusted baseline commit is required to run an agent.")
+        return RunContext(str(self.run_id), self.task, self.base_commit_sha)
+
+
+def call_agent(context: RunContext, tools: ToolPort, emit: EventSink, gate: GatePort) -> AgentOutcome:
+    """Entry point for the trusted checkout and ports supplied by the next stage."""
+    return import_module("agent_core.entrypoint").run_agent(context, tools, emit, gate)
+
+
+def acquire_worker(db) -> bool:
+    return db.execute("SELECT pg_try_advisory_lock(%s) AS locked", (WORKER_LOCK,)).fetchone()["locked"]
+
+
+def append_event(db, run_id, kind, message, data):
+    row = db.execute("""
+        UPDATE mts.runs SET next_seq = next_seq + 1 WHERE run_id = %s RETURNING next_seq
+    """, (run_id,)).fetchone()
+    db.execute("""
+        INSERT INTO mts.events (run_id, seq, kind, message, data) VALUES (%s, %s, %s, %s, %s)
+    """, (run_id, row["next_seq"], kind, message, Jsonb(data)))
+
+
+def ensure_transition(previous: Status, target: Status):
+    if not can_transition(previous, target):
+        raise ValueError(f"Forbidden transition: {previous.value} -> {target.value}")
+
+
+class Queue:
+    """Queue operations use an autocommit connection and explicit transactions."""
+
+    def __init__(self, db, lease_seconds: int = 60):
+        if not 1 <= lease_seconds <= 600:
+            raise ValueError("Lease must be between 1 and 600 seconds.")
+        self.db = db
+        self.lease_seconds = lease_seconds
+
+    def claim(self, project_id: str) -> Job | None:
+        with self.db.transaction():
+            locked = self.db.execute("SELECT pg_try_advisory_xact_lock(%s) AS locked",
+                                     (CLAIM_LOCK,)).fetchone()["locked"]
+            if not locked or self.db.execute(
+                "SELECT 1 FROM mts.runs WHERE finished_at IS NULL",
+            ).fetchone():
+                return None
+            row = self.db.execute("""
+                SELECT task_id, title, description, project_id, allowed_paths, acceptance, base_commit_sha
+                FROM mts.tasks
+                WHERE status = 'queued' AND cancel_requested_at IS NULL AND project_id = %s
+                ORDER BY created_at, task_id LIMIT 1 FOR UPDATE SKIP LOCKED
+            """, (project_id,)).fetchone()
+            if row is None:
+                return None
+
+            run_id, token = uuid4(), uuid4()
+            self.db.execute("""
+                INSERT INTO mts.runs (run_id, task_id, status, base_commit_sha, lease_token, lease_expires_at)
+                VALUES (%s, %s, 'routing', %s, %s, clock_timestamp() + make_interval(secs => %s))
+            """, (run_id, row["task_id"], row["base_commit_sha"], token, self.lease_seconds))
+            self._task_status(row["task_id"], Status.QUEUED, Status.ROUTING)
+            append_event(self.db, run_id, "status", "Task claimed.", {"status": "routing"})
+            task = Task(str(row["task_id"]), row["title"], row["description"], row["project_id"],
+                        tuple(row["allowed_paths"]), tuple(row["acceptance"]))
+            return Job(run_id, token, task, row["base_commit_sha"])
+
+    def _task_status(self, task_id, previous: Status, target: Status):
+        ensure_transition(previous, target)
+        self.db.execute("""
+            UPDATE mts.tasks SET status = %s, updated_at = clock_timestamp() WHERE task_id = %s
+        """, (target.value, task_id))
+
+    def _lock_active(self, job: Job):
+        row = self.db.execute("""
+            SELECT t.task_id, t.status, t.cancel_requested_at, r.run_id, r.role, r.base_commit_sha
+            FROM mts.tasks t JOIN mts.runs r USING (task_id)
+            WHERE r.run_id = %s AND r.lease_token = %s AND r.finished_at IS NULL
+              AND r.lease_expires_at > clock_timestamp()
+            FOR UPDATE OF t, r
+        """, (job.run_id, job.token)).fetchone()
+        if row is None:
+            raise LostLease("Run lease is unavailable.")
+        return row
+
+    def renew(self, job: Job):
+        with self.db.transaction():
+            row = self._lock_active(job)
+            self.db.execute("""
+                UPDATE mts.runs SET lease_expires_at = clock_timestamp() + make_interval(secs => %s)
+                WHERE run_id = %s
+            """, (self.lease_seconds, job.run_id))
+            return row["cancel_requested_at"] is not None
+
+    def advance(self, job: Job, target: Status):
+        if target not in {Status.RUNNING, Status.VALIDATING}:
+            raise ValueError("B02 can only advance an active run.")
+        with self.db.transaction():
+            row = self._lock_active(job)
+            if row["cancel_requested_at"] is not None:
+                self._finish(row, Status.CANCELLED, "cancel_requested")
+                return False
+            self._task_status(row["task_id"], Status(row["status"]), target)
+            self.db.execute("UPDATE mts.runs SET status = %s WHERE run_id = %s",
+                            (target.value, job.run_id))
+            append_event(self.db, job.run_id, "status", "Run status updated.", {"status": target.value})
+            return True
+
+    def finish_failure(self, job: Job, code: str):
+        with self.db.transaction():
+            row = self._lock_active(job)
+            if row["cancel_requested_at"] is not None:
+                self._finish(row, Status.CANCELLED, "cancel_requested")
+            else:
+                self._finish(row, Status.FAILED, code)
+
+    def _finish(self, row, target: Status, code: str):
+        self._task_status(row["task_id"], Status(row["status"]), target)
+        result = {
+            "outcome": {"succeeded": False, "role": row["role"]},
+            "receipt_id": None, "report_path": None, "metrics": {},
+            "commit_sha": None, "base_commit_sha": row["base_commit_sha"],
+            "artifact_ids": [], "error": code,
+        }
+        self.db.execute("""
+            UPDATE mts.runs SET status = %s, finished_at = clock_timestamp(), result = %s,
+                                lease_token = NULL, lease_expires_at = NULL
+            WHERE run_id = %s
+        """, (target.value, Jsonb(result), row["run_id"]))
+        kind = "error" if target == Status.FAILED else "status"
+        append_event(self.db, row["run_id"], kind, "Run closed.", {"status": target.value, "code": code})
+
+    def recover(self):
+        with self.db.transaction():
+            row = self.db.execute("""
+                SELECT t.task_id, t.status, t.cancel_requested_at, r.run_id, r.role, r.base_commit_sha
+                FROM mts.tasks t JOIN mts.runs r USING (task_id)
+                WHERE r.finished_at IS NULL AND r.lease_expires_at <= clock_timestamp()
+                FOR UPDATE OF t, r
+            """).fetchone()
+            if row:
+                if row["cancel_requested_at"] is None:
+                    self._finish(row, Status.FAILED, "lease_expired")
+                else:
+                    self._finish(row, Status.CANCELLED, "cancel_requested")
+            # Queued tasks have no run or run-scoped event sequence.
+            ensure_transition(Status.QUEUED, Status.CANCELLED)
+            self.db.execute("""
+                UPDATE mts.tasks SET status = 'cancelled', updated_at = clock_timestamp()
+                WHERE status = 'queued' AND cancel_requested_at IS NOT NULL
+            """)
+
+
+def fake_runner(job: Job, queue: Queue):
+    queue.renew(job)
+    return AgentOutcome(succeeded=False, role=None, error="fake_runner_no_gate")
+
+
+
+def tick(queue: Queue, runner=fake_runner, *, project_id: str = FIXTURE_ID):
+    queue.recover()
+    job = queue.claim(project_id)
+    if job is None:
+        return False
+    try:
+        if not queue.advance(job, Status.RUNNING):
+            return True
+        try:
+            runner(job, queue)
+        except LostLease:
+            raise
+        except Exception:
+            queue.finish_failure(job, "runner_error")
+        else:
+            # There is no trusted receipt, candidate commit or finalization in B02.
+            queue.finish_failure(job, "fake_runner_no_gate")
+    except LostLease:
+        # A stopped or expired owner cannot update the run. Recovery closes it.
+        pass
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Trusted B02 queue worker")
+    parser.add_argument("--fake", action="store_true", help="process only the synthetic B02 fixture")
+    parser.add_argument("--once", action="store_true", help="run one recovery and claim cycle")
+    args = parser.parse_args()
+    if not args.fake or os.environ.get("B02_FIXTURE_MODE") != "1":
+        parser.error("B02 requires --fake and B02_FIXTURE_MODE=1; agent execution is disabled.")
+    stop = StopEvent()
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signum, lambda *_: stop.set())
+    try:
+        with DatabaseSettings.from_env().connect(autocommit=True, row_factory=dict_row) as db:
+            if not acquire_worker(db):
+                raise SystemExit("Another worker already owns the queue.")
+            print("B02 fake worker active for the synthetic fixture.", flush=True)
+            queue = Queue(db)
+            while not stop.is_set():
+                tick(queue)
+                if args.once or stop.wait(1):
+                    break
+    except Exception as error:
+        raise SystemExit(f"Worker stopped ({type(error).__name__})") from None
+
+
+if __name__ == "__main__":
+    main()

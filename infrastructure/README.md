@@ -1,86 +1,117 @@
-# Локальная платформа B01
+# Локальная платформа B02
 
-Frontend показывает результат запроса к `GET /health` каждые пять секунд. FastAPI выполняет `SELECT 1` в PostgreSQL и возвращает `200 {"status":"ok"}` либо `503` с полями `code` и `message`. Код `database_unavailable` означает, что API отвечает, но проверка базы не прошла.
+## Запуск
 
-## Запуск через Docker Compose
+Нужны Git, Docker Engine 28+ с BuildKit или Docker Desktop с
+Linux-контейнерами и Compose 2.30+. На Windows используйте WSL2 с
+интеграцией Docker Desktop. Для первой сборки нужны доступ к Docker Hub,
+GHCR, PyPI и npm, а также `openssl` для локальных паролей. Образы
+фиксируют Python 3.11.18, Node.js 22.23.5, PostgreSQL 17.12 и Nginx 1.30.8.
 
-Нужны Git, Docker Engine 28+ с BuildKit или Docker Desktop с Linux-контейнерами и `docker compose` 2.30+. На Windows команды ниже рассчитаны на WSL2 с включённой интеграцией Docker Desktop. Для первой сборки нужны доступ к Docker Hub, GHCR, PyPI и npm, а также `openssl` для генерации локального пароля. Python и Node.js устанавливаются внутри образов.
-
-Выполните из корня репозитория.
+Из корня репозитория подготовьте локальные файлы. Сохраните пароль B01,
+если база уже была создана с ним.
 
 ```sh
-docker version
-docker compose version
 cd infrastructure
-(umask 077; if [ ! -e .env ]; then
-  password=$(openssl rand -hex 32) &&
-    printf 'B01_POSTGRES_PASSWORD=%s\n' "$password" > .env
-fi)
+(
+  set -e
+  umask 077
+  if [ ! -e .env ]; then
+    admin_password=$(openssl rand -hex 32)
+    printf 'B01_POSTGRES_PASSWORD=%s\n' "$admin_password" > .env
+  fi
+  if ! grep -q '^B02_APP_PASSWORD=' .env; then
+    app_password=$(openssl rand -hex 32)
+    printf '\nB02_APP_PASSWORD=%s\n' "$app_password" >> .env
+  fi
+)
 docker compose config --quiet
 docker compose up -d --build --wait --wait-timeout 120
-docker compose ps
+docker compose ps -a
 ```
 
 - Frontend — <http://127.0.0.1:5173/>
-- Backend — <http://127.0.0.1:8000/health>, OpenAPI — <http://127.0.0.1:8000/docs>
-- PostgreSQL доступен по `db:5432` внутри сети Compose.
+- FastAPI — <http://127.0.0.1:8000/docs>
+- Прямой healthcheck — <http://127.0.0.1:8000/health>
+- Через Nginx — <http://127.0.0.1:5173/health>
+- PostgreSQL доступен по `db:5432` внутри стандартной сети Compose.
 
-Локальный `infrastructure/.env` исключён из Git. Compose передаёт пароль по файлу в `/run/secrets/postgres_password` только PostgreSQL и Backend. Сохраните тот же `.env` между запусками. PostgreSQL использует пароль из файла при первой инициализации тома. Для смены пароля существующей базы нужно отдельно обновить роль PostgreSQL и пересоздать контейнеры с новым Compose secret.
+`migrate` дожидается PostgreSQL и выполняет миграции один раз за запуск.
+Перезапуск сохраняет данные и применённые миграции. Роль `mts_platform`
+используется для инициализации PostgreSQL и миграций, а Backend подключается
+как `mts_app` с другим Compose secret. `.env` исключён из Git.
+Остановка через `docker compose down` сохраняет именованный том. Флаг
+`--volumes` удаляет данные, поэтому используйте его только для
+одноразового тестового проекта.
 
-## Приёмочная проверка и остановка
+## Очередь в тестовом режиме
 
-Команды выполняются из `infrastructure/`. Сначала проверьте API напрямую и через Frontend.
+В обычном запуске каталог показывает только проекты с готовым baseline.
+Спецификации C со статусом `design_only` недоступны для постановки задач.
+Для проверки API и интерфейса включите синтетическую фикстуру.
 
 ```sh
-curl -fsS http://127.0.0.1:8000/health
-curl -fsS http://127.0.0.1:5173/health
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U mts_platform -d mts_platform -c 'SELECT 1;'
+B02_FIXTURE_MODE=1 docker compose up -d --wait --wait-timeout 120
+curl -fsS http://127.0.0.1:5173/api/v1/projects
+curl -fsS http://127.0.0.1:5173/api/v1/tasks -H 'Content-Type: application/json' \
+  -d '{"title":"Проверить очередь","description":"Синтетическая задача","project_id":"b02-smoke"}'
+docker compose exec -T backend .venv/bin/python -m worker --fake --once
 ```
 
-Откройте Frontend. После `docker compose stop backend` страница должна показать «Сервер недоступен». Затем запустите `docker compose up -d --wait backend` и дождитесь сообщения «Сервер и PostgreSQL доступны» на той же странице. `docker compose stop db` приводит к `503` на `/health` и статусу «Сервер отвечает, PostgreSQL недоступен». Для восстановления выполните `docker compose up -d --wait`.
+Закладка Frontend показывает созданную задачу и события. Fake worker запускается
+только с `B02_FIXTURE_MODE=1` и `--fake`, выполняет только `b02-smoke`
+и завершает её контролируемым `failed`. Чтобы продолжать опрашивать очередь,
+запустите worker без `--once`. Ctrl+C или SIGTERM завершат цикл.
 
-Для проверки тома на пустом демонстрационном окружении создайте запись и прочитайте её после полного пересоздания контейнеров.
+Если нужен доверенный worker на хосте, явно добавьте `worker-host.yml`.
+Он открывает порт базы только на loopback. Укажите ему файл с паролем
+`mts_app`, который соответствует значению `B02_APP_PASSWORD` из `.env`.
 
 ```sh
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U mts_platform -d mts_platform \
-  -c 'CREATE TABLE IF NOT EXISTS b01_smoke (id integer PRIMARY KEY); INSERT INTO b01_smoke VALUES (1) ON CONFLICT DO NOTHING;'
-docker compose down
-docker compose up -d --wait
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U mts_platform -d mts_platform \
-  -c 'SELECT id FROM b01_smoke;'
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U mts_platform -d mts_platform \
-  -c 'DROP TABLE b01_smoke;'
+B02_FIXTURE_MODE=1 docker compose -f compose.yml -f worker-host.yml up -d --wait
+(
+  set -e
+  umask 077
+  mkdir -p .local
+  sed -n 's/^B02_APP_PASSWORD=//p' .env > .local/app-password
+)
+export POSTGRES_PASSWORD_FILE="$PWD/.local/app-password"
+export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=55432 POSTGRES_USER=mts_app B02_FIXTURE_MODE=1
+cd ..
+PYTHONPATH="$PWD" uv run --directory backend --frozen python -m worker --fake
 ```
 
-Остановка — `docker compose down`. Именованный том сохраняется. Если нужно полностью очистить демонстрационную базу, `docker compose down --volumes` удаляет все её данные. При сбое запуска проверьте `docker compose ps` и `docker compose logs backend db frontend`.
+После работы с локальным worker остановите тот же стек из `infrastructure/`
+командой `docker compose -f compose.yml -f worker-host.yml down`.
+Чтобы вернуть обычный Backend без фикстуры, запустите основной Compose без
+`B02_FIXTURE_MODE` после остановки тестового стека.
 
-## Локальная разработка и тесты
+## Модульные тесты и команды для CI
 
-Вне контейнеров нужны Python 3.11, uv 0.13.11+, Node.js 22.18+ в ветке 22 LTS, npm 10 и PostgreSQL 17 для запуска Backend. Зафиксированные версии контейнеров — Python 3.11.18, Node.js 22.23.5, PostgreSQL 17.12, nginx 1.30.8. Зависимости устанавливаются по `backend/uv.lock` и `frontend/package-lock.json`.
-
-Выполните из корня репозитория.
+Вне контейнеров нужны Python 3.11, uv 0.13.11+, Node.js 22.18+ в ветке
+22 LTS и npm 10. Установка и проверки выполняются из корня репозитория.
 
 ```sh
 uv sync --directory backend --frozen
 npm --prefix frontend ci
-
-uv run --directory backend --frozen python -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
+PYTHONPATH="$PWD" uv run --directory backend --frozen python -m unittest discover -s tests -v
 npm --prefix frontend test
 npm --prefix frontend run build
-python -m unittest discover -s tests -v
+bash infrastructure/test-backend-postgres.sh
 ```
 
-Для запуска без Compose подготовьте локальную БД `mts_platform` и роль `mts_platform` с паролем. Положите этот пароль в локальный файл с ограниченными правами, например `backend/.env.pgpass`. Backend читает путь к файлу из `POSTGRES_PASSWORD_FILE`. При необходимости задайте `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` и `POSTGRES_USER`. Их значения по умолчанию — `127.0.0.1`, `5432`, `mts_platform`, `mts_platform`.
+Последняя команда использует Docker, отдельный проект, одноразовый том
+и loopback-порт 55432. Если он занят, задайте `B02_PG_HOST_PORT`.
+Тесты на PostgreSQL выполняются с `B02_PG_INTEGRATION=1`, который
+устанавливает скрипт. При обычном модульном прогоне они пропускаются.
 
-```sh
-export POSTGRES_PASSWORD_FILE="$PWD/backend/.env.pgpass"
-uv run --directory backend --frozen uvicorn main:app --host 127.0.0.1 --port 8000
-```
+Для локального Uvicorn задайте те же параметры подключения к базе, что
+и для worker на хосте, и выполните
+`PYTHONPATH="$PWD" uv run --directory backend --frozen uvicorn main:app`.
+В другом терминале `npm --prefix frontend run dev` или, после сборки,
+`npm --prefix frontend run preview`. Оба режима проксируют `/health`
+и `/api/v1/` к FastAPI на loopback.
 
-Во втором терминале выполните `npm --prefix frontend run dev` либо, после сборки, `npm --prefix frontend run preview`. Оба режима слушают `127.0.0.1:5173` и проксируют `/health` к `127.0.0.1:8000`. Остановите оба процесса через Ctrl+C.
-
-## Границы этапа и upstream
-
-B01 содержит проверку готовности платформы. Таблицы задач, REST-маршруты `/api/v1`, worker, агентное ядро и интеграция GigaChat относятся к последующим этапам. Конфигурация предназначена для локального демо.
-
-Для оценки изучен [FastAPI Full Stack Template, commit f8c6c147](https://github.com/fastapi/full-stack-fastapi-template/tree/f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd) с [лицензией MIT](https://github.com/fastapi/full-stack-fastapi-template/blob/f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd/LICENSE). Его Python 3.14 и Bun отличаются от утверждённого окружения Python 3.11 и Node.js 22. Шаблон также включает авторизацию, почту, Traefik и Adminer. Реализация B01 написана отдельно с локальными lockfiles.
+Описание схемы, интерфейса worker и вычисления digest — в
+[backend/README.md](../backend/README.md).

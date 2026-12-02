@@ -46,3 +46,53 @@ h2 {
 [data-state="offline"] {
   color: #a63029;
 }
+
+section + section {
+  margin-top: 1rem;
+}
+
+form,
+form label {
+  display: grid;
+  gap: 0.4rem;
+}
+
+form {
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #8794a7;
+  border-radius: 0.35rem;
+  padding: 0.4rem 0.55rem;
+  background: #fff;
+}
+
+button {
+  width: fit-content;
+  cursor: pointer;
+}
+
+button[aria-pressed="true"] {
+  background: #e8eff8;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.task-list {
+  padding: 0;
+  list-style: none;
+}
+
+.task-list li + li {
+  margin-top: 0.4rem;
+}
