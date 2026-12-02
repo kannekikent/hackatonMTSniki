@@ -2,7 +2,7 @@
 set +x
 set -euo pipefail
 if ! compgen -G 'backend/tests/test_postgres*.py' > /dev/null; then
-  if [[ -n "${INTEGRATION_REF:-}" ]]; then
+  if [[ -f backend/migrate.py || -n "${INTEGRATION_REF:-}" ]]; then
     echo 'Required B02 PostgreSQL suite missing'; exit 1
   fi
   echo 'NOT APPLICABLE: current source has no PostgreSQL suite (B01). No tests skipped.'
@@ -34,7 +34,7 @@ compose up -d --wait --wait-timeout 120 db
 export B02_PG_INTEGRATION=1 B02_TEST_PORT=55432
 export B02_TEST_ADMIN_FILE="$temp_dir/admin" B02_TEST_APP_FILE="$temp_dir/app"
 export PYTHONPATH="$PWD"
-uv run --directory backend --frozen python ../scripts/ci_unittest.py tests --pattern 'test_postgres*.py'
+uv run --directory backend --frozen python ../scripts/ci_unittest.py tests --pattern 'test_postgres*.py' --min-tests 10
 # The same required integration suite must fail when real PostgreSQL is unavailable.
 compose stop db
-python scripts/ci_expect_failure.py postgres-unavailable -- uv run --directory backend --frozen python ../scripts/ci_unittest.py tests --pattern 'test_postgres*.py'
+python scripts/ci_expect_failure.py postgres-unavailable --exit-code 1 --contains 'connection refused' -- uv run --directory backend --frozen python ../scripts/ci_unittest.py tests --pattern 'test_postgres*.py' --min-tests 10
