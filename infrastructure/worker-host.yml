@@ -1,0 +1,4 @@
+services:
+  db:
+    ports:
+      - "127.0.0.1:${B02_PG_HOST_PORT:-55432}:5432"

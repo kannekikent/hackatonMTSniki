@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { fetchHealth, type HealthStatus } from "./health";
+import { TasksPanel } from "./TasksPanel";
 import "./style.css";
 
 const statusText = {
@@ -40,6 +41,7 @@ function App() {
         <h2 id="health-heading">Состояние платформы</h2>
         <p role="status" data-state={status}>{statusText[status]}</p>
       </section>
+      <TasksPanel />
     </main>
   );
 }
