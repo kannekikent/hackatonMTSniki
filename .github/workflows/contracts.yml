@@ -1,6 +1,12 @@
 name: Starter checks
 on:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Immutable main SHA to validate against
+        type: string
+        required: true
   push:
     branches: [main]
 permissions:
@@ -10,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 env:
   CI_SOURCE_SHA: ${{ github.sha }}
-  CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+  CI_BASE_SHA: ${{ github.event.pull_request.base.sha || inputs.base_sha || github.sha }}
 jobs:
   contracts-and-scope:
     runs-on: ubuntu-latest
@@ -27,19 +33,19 @@ jobs:
       - run: bash scripts/ci_snapshot.sh
       - name: Check PR author and branch role
         id: pr-role
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         env:
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          HEAD_BRANCH: ${{ github.head_ref }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login || github.actor }}
+          HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           role="$(python scripts/check_pr_role.py --author "$PR_AUTHOR" --branch "$HEAD_BRANCH")"
           printf 'role=%s\n' "$role" >> "$GITHUB_OUTPUT"
       - run: python scripts/ci_unittest.py tests
       - name: Scope check
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         env:
           PR_ROLE: ${{ steps.pr-role.outputs.role }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || inputs.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           python scripts/check_scope.py --role "$PR_ROLE" --base "$BASE_SHA" --head "$HEAD_SHA"

@@ -1,10 +1,19 @@
 name: Integration checks
 on:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Immutable main SHA to validate against
+        type: string
+        required: true
   push:
     branches: [main]
   workflow_call:
     inputs:
+      base_sha:
+        type: string
+        default: ''
       integration_ref:
         type: string
         default: ''
@@ -18,7 +27,7 @@ concurrency:
   cancel-in-progress: true
 env:
   CI_SOURCE_SHA: ${{ github.sha }}
-  CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+  CI_BASE_SHA: ${{ github.event.pull_request.base.sha || inputs.base_sha || github.sha }}
   ADDITIONAL_REF: ${{ inputs.additional_ref }}
   INTEGRATION_REF: ${{ inputs.integration_ref }}
   PYTHONUTF8: '1'

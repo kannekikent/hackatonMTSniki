@@ -63,3 +63,6 @@ PR #13/#14 при начале COORD-03 не объединены; перед CO
 В #13 обновлена существующая ветка обычным merge main без force push. Все конфликтные CI-файлы сначала взяты из принятого COORD-03 main; затем внесены только описанные точечные исправления. Архитектурные документы, ADR-002, ROADMAP и task docs COORD-02 сохранены. Старые scripts не восстановлены. GitHub PR merge не выполняется агентом, protection/rulesets не меняются.
 
 Временный compatibility workflow теперь привязан к PR number=13. Target b02 использует fc92833d513b3baab93da311d40a3e1c3cbc102c; дополнительный b02-c02 — тот же B02 + C02 0bdc994056b696d47ebb50094bb03f2fec553779. Это независимые immutable snapshots. b02 / ... и b02-c02 / ... не делать required на обычных PR. Наличие successful B02 не означает успешный C02: фактические результаты каждого target и ограничения фиксируются отдельно в COORD-04-report.txt.
+
+Резервный ручной запуск COORD-04: workflow_dispatch этих же workflows требует immutable base_sha; source остаётся github.sha события dispatch. Contracts dispatch выполняет author/branch/scope с github.actor/ref_name и base_sha, а не пропускает их. Для PR #13 ручной B02 compatibility запускает оба фиксированных target. API не позволяет трактовать старые PASS как проверку нового SHA.
+
