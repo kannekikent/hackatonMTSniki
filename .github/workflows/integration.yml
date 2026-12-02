@@ -3,11 +3,25 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
+    inputs:
+      integration_ref:
+        type: string
+        default: ''
+      additional_ref:
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
-  group: integration-${{ github.workflow }}-${{ github.ref }}
+  group: integration-${{ github.workflow }}-${{ github.ref }}-${{ inputs.integration_ref }}-${{ inputs.additional_ref }}
   cancel-in-progress: true
+env:
+  CI_SOURCE_SHA: ${{ github.sha }}
+  CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+  ADDITIONAL_REF: ${{ inputs.additional_ref }}
+  INTEGRATION_REF: ${{ inputs.integration_ref }}
+  PYTHONUTF8: '1'
 jobs:
   python-components:
     name: ${{ matrix.component }}
@@ -18,89 +32,99 @@ jobs:
       matrix:
         component: [agent_core, backend, data_platform, benchmark]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - run: bash scripts/ci_snapshot.sh
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
-      - name: Install uv for backend lockfile
-        if: matrix.component == 'backend'
-        run: python -m pip install uv==0.13.11
-      - name: Install GigaChat SDK lockfile
-        if: matrix.component == 'agent_core'
-        run: |
-          python -m pip install -r agent_core/spikes/requirements-a01.lock
-          python -m pip check
-          python -c 'import gigachat, httpx, pydantic'
-      - name: Install backend lockfile and test
-        if: matrix.component == 'backend'
-        run: |
-          uv sync --directory backend --frozen --python 3.11
-          uv run --directory backend --frozen python ../scripts/ci_unittest.py tests
-      - name: Check C01 dependency declaration
-        if: matrix.component == 'data_platform' || matrix.component == 'benchmark'
-        run: |
-          python -c 'import json; d=json.load(open("data_platform/dependencies.lock.json")); assert d["lock_version"] == 1 and d["python_target"] == "3.11" and d["third_party_dependencies"] == [], "C dependencies changed: configure locked installation before running tests"'
-      - name: Offline tests, fail on empty or skipped suite
-        if: matrix.component != 'backend'
+      - run: python -m pip install uv==0.13.11
+      - name: Install module-owned lockfile
         env:
           COMPONENT: ${{ matrix.component }}
-        run: python scripts/ci_unittest.py "$COMPONENT/tests"
+        run: python scripts/ci_install_python.py "$COMPONENT"
+      - name: Strict offline unit tests
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: python scripts/ci_run_component.py "$COMPONENT"
       - name: Verify reproducible fixture
         if: matrix.component == 'data_platform'
         run: python -m data_platform.fixture --check
-  frontend:
+  backend-postgres:
+    name: backend-postgres
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - run: bash scripts/ci_snapshot.sh
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install uv==0.13.11
+      - run: python scripts/ci_install_python.py backend
+      - name: Contracts on this snapshot
+        run: python scripts/ci_unittest.py tests
+      - name: Real isolated PostgreSQL integration and unavailable-DB probe
+        run: bash scripts/ci_postgres.sh
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: bash scripts/ci_snapshot.sh
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --engine-strict --no-audit --no-fund
-      - name: Tests (missing test files fail)
-        run: node --test frontend/tests/*.test.mjs
+      - run: python scripts/ci_frontend.py
       - name: Production build
         run: npm --prefix frontend run build
+      - name: Broken frontend fixture must fail build
+        run: python scripts/ci_frontend_negative.py
   compose-smoke:
+    name: compose-smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      COMPOSE_PROJECT_NAME: coord02-ci
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Build and start disposable platform
-        working-directory: infrastructure
-        run: |
-          password="$(openssl rand -hex 32)"
-          echo "::add-mask::$password"
-          echo "B01_POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
-          export B01_POSTGRES_PASSWORD="$password"
-          docker compose config --quiet
-          docker compose up -d --build --wait --wait-timeout 180
-      - name: API, frontend proxy and database
-        run: |
-          python scripts/ci_compose_health.py
-          docker compose -f infrastructure/compose.yml exec -T db psql -v ON_ERROR_STOP=1 -U mts_platform -d mts_platform -c 'SELECT 1;'
-      - name: Cleanup disposable CI volumes
-        if: always()
-        run: docker compose -f infrastructure/compose.yml down --volumes --remove-orphans
+      - run: bash scripts/ci_snapshot.sh
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - name: Clean platform build, migration, smoke and negative fixtures
+        run: bash scripts/ci_compose.sh
   secrets:
+    name: secrets
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Scan changed commits without exposing secrets
+      - name: Scan actual PR changes, not synthetic merge commits
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -1,5 +1,7 @@
 # Состояние проекта
 
+Обновление COORD-04, 2 декабря 2026: актуальный main `4360230abd2bde3e19a215fe81b97778524fa77d` — MERGED PR #16 (COORD-03), head `2415da5dc26afb57822ae8ad5d065178607415cf`. PR #13 COORD-02 ещё OPEN; в нём сохранены архитектурные документы и согласуется CI с уже принятым COORD-03. PR #14 B02 и #15 C02 пока OPEN, ниже их реализация не называется MERGED. Текущая проверка COORD-04 выполняется на фиксированных B02/C02 SHA через локальные CI snapshots, без публикации их кода. Результаты — COORD-04-report.txt; исторический срез COORD-02 ниже относится к состоянию до #16.
+
 Срез COORD-02: 2 декабря 2026, Asia/Yekaterinburg. Проверены GitHub PR, Issues, Actions, ancestry main; исходный main `8d9a921b2a2feb5f3e79f43389d70536679ebd95`.
 
 ACCEPT — результат принят координатором (основание: задание COORD-02); MERGED — GitHub подтверждает merge и commit входит в main; IN PROGRESS — текущая выданная задача, не подтверждение готового кода. Открытый Issue сам по себе не доказывает начало реализации.
@@ -26,7 +28,7 @@ INIT-01/02/03/04 завершены в пределах bootstrap/governance. PR
 
 ## Ограничения и зависимости
 
-В main нет run_agent, task API/worker, ToolPort, Docker Sandbox, рабочего baseline и grader/finalization. C01 design_only нельзя запускать как готовый учебный проект; validate_grade_result проверяет формат, не качество. B01 Compose — платформа, не sandbox. Существующий CI на main запускал общие contracts/scope; последний run [46899546426](https://github.com/kannekikent/hackatonMTSniki/actions/runs/46899546426) — success. Новые module/build/smoke/secrets checks поставляются COORD-02, не называются уже принятыми.
+В main нет run_agent, task API/worker, ToolPort, Docker Sandbox, рабочего baseline и grader/finalization. C01 design_only нельзя запускать как готовый учебный проект; validate_grade_result проверяет формат, не качество. B01 Compose — платформа, не sandbox. Существующий CI на main запускал общие contracts/scope; последний run [46899546426](https://github.com/kannekikent/hackatonMTSniki/actions/runs/46899546426) — success. На этом историческом срезе checks ещё поставлялись COORD-02; позже их усиленная реализация принята через COORD-03 PR #16. Не возвращать старый CI из #13 поверх принятого.
 
 A02+B02+C02 необходимы, но недостаточны: A03 Analyst требует B03 workspace/ToolPort/Sandbox; для ready нужен минимум B05 trusted gate, digest binding, commit/report/artifacts/comment и review API. Эти части нужны к 5 декабря; подробности в [checklist](docs/INTEGRATION_CHECKLIST.md). Открытые вопросы — [audit](docs/COMPATIBILITY_REVIEW.md). Контракты v1 не менялись.
 

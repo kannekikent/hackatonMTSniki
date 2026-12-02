@@ -1,6 +1,7 @@
 import argparse
 import os
 import ipaddress
+import fnmatch
 from pathlib import Path
 import socket
 import sys
@@ -27,7 +28,17 @@ def offline_connect(sock, address, *, original=CONNECT):
     return original(sock, address)
 
 
-def run_suite(directory):
+class SuiteLoader(unittest.TestLoader):
+    def __init__(self, exclude):
+        super().__init__()
+        self.exclude = exclude
+
+    def _match_path(self, path, full_path, pattern):
+        return (super()._match_path(path, full_path, pattern)
+                and not (self.exclude and fnmatch.fnmatch(path, self.exclude)))
+
+
+def run_suite(directory, pattern="test*.py", exclude=None, min_tests=1):
     directory = Path(directory).resolve()
     if not directory.is_dir():
         raise ValueError(f"Missing test directory: {directory}")
@@ -36,9 +47,9 @@ def run_suite(directory):
     with patch.object(socket.socket, "connect", offline_connect), patch.object(
         socket.socket, "connect_ex", lambda sock, addr: offline_connect(sock, addr, original=CONNECT_EX)
     ):
-        suite = unittest.defaultTestLoader.discover(str(directory))
-        if suite.countTestCases() == 0:
-            raise ValueError(f"No tests discovered: {directory}")
+        suite = SuiteLoader(exclude).discover(str(directory), pattern=pattern)
+        if suite.countTestCases() < min_tests:
+            raise ValueError(f"Expected at least {min_tests} tests: {directory}")
         result = unittest.TextTestRunner(verbosity=2).run(suite)
     if result.skipped:
         print(f"ERROR: {len(result.skipped)} skipped tests; install dependencies / fix configuration", file=sys.stderr)
@@ -48,8 +59,13 @@ def run_suite(directory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Offline unittest discovery; empty/skip is an error")
     parser.add_argument("directory")
+    parser.add_argument("--pattern", default="test*.py")
+    parser.add_argument("--exclude-pattern")
+    parser.add_argument("--min-tests", type=int, default=1)
     args = parser.parse_args()
     for key in list(os.environ):
         if key.startswith("GIGACHAT_"):
             del os.environ[key]
-    raise SystemExit(run_suite(args.directory))
+    if args.min_tests < 1:
+        parser.error('--min-tests must be positive')
+    raise SystemExit(run_suite(args.directory, args.pattern, args.exclude_pattern, args.min_tests))
