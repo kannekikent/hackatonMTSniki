@@ -18,6 +18,13 @@ class CiRunnerTests(unittest.TestCase):
     def test_empty_suite_fails(self):
         self.assertNotEqual(self.invoke(None).returncode, 0)
 
+    def test_required_minimum_cannot_shrink_silently(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'test_probe.py').write_text('import unittest\nclass Probe(unittest.TestCase):\n def test_ok(self): pass\n')
+            result = subprocess.run([sys.executable, str(RUNNER), folder, '--min-tests', '10'], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Expected at least 10 tests', result.stderr)
+
     def test_failed_unit_test_fails(self):
         self.assertNotEqual(self.invoke('import unittest\nclass Probe(unittest.TestCase):\n def test_bad(self): self.fail("intentional fixture")\n').returncode, 0)
 

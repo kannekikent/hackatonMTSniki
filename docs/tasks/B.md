@@ -29,3 +29,6 @@
 
 ## Первый запрос для Codex
 Прочитай README.md, AGENTS.md, CONTRIBUTING.md, docs/ARCHITECTURE.md, docs/CONTRACTS.md, docs/SOURCES.md, docs/tasks/B.md. Выполни только B01 в b/B01-platform. Изменяй только backend/, frontend/, infrastructure/. Исследуй и запусти FastAPI Full Stack Template, зафиксируй upstream commit, лицензию и версии, адаптируй минимальный шаблон не перезаписывая общие файлы. Реальный /health, UI и PostgreSQL локально; никаких секретов, Docker socket в API/UI или заглушек выданных за рабочий продукт. Если не удаётся запустить, сообщи фактическую причину и минимальную альтернативу. Запусти доступные тесты, scope check. Отчёт и PR, без самостоятельного merge.
+
+## Интеграционное уточнение COORD-02
+Первый настоящий Analyst к предзащите 5 декабря требует A02/B02/C02 + минимум A03/B03 и trusted gate/finalization B05 (включая receipt/digest, code/report/commit/artifacts/comment и human review). Минимальный независимый Analyst grader поставляет C02 раньше C04. Runtime — официальный SDK, собственный ограниченный последовательный цикл, один поток по ADR-002; LangChain/LangGraph/OpenHands пока не используются. Это подготовка частей существующих задач, без изменения contracts v1. См. docs/INTEGRATION_CHECKLIST.md.

@@ -38,7 +38,7 @@ class SuiteLoader(unittest.TestLoader):
                 and not (self.exclude and fnmatch.fnmatch(path, self.exclude)))
 
 
-def run_suite(directory, pattern="test*.py", exclude=None):
+def run_suite(directory, pattern="test*.py", exclude=None, min_tests=1):
     directory = Path(directory).resolve()
     if not directory.is_dir():
         raise ValueError(f"Missing test directory: {directory}")
@@ -48,8 +48,8 @@ def run_suite(directory, pattern="test*.py", exclude=None):
         socket.socket, "connect_ex", lambda sock, addr: offline_connect(sock, addr, original=CONNECT_EX)
     ):
         suite = SuiteLoader(exclude).discover(str(directory), pattern=pattern)
-        if suite.countTestCases() == 0:
-            raise ValueError(f"No tests discovered: {directory}")
+        if suite.countTestCases() < min_tests:
+            raise ValueError(f"Expected at least {min_tests} tests: {directory}")
         result = unittest.TextTestRunner(verbosity=2).run(suite)
     if result.skipped:
         print(f"ERROR: {len(result.skipped)} skipped tests; install dependencies / fix configuration", file=sys.stderr)
@@ -61,8 +61,11 @@ if __name__ == "__main__":
     parser.add_argument("directory")
     parser.add_argument("--pattern", default="test*.py")
     parser.add_argument("--exclude-pattern")
+    parser.add_argument("--min-tests", type=int, default=1)
     args = parser.parse_args()
     for key in list(os.environ):
         if key.startswith("GIGACHAT_"):
             del os.environ[key]
-    raise SystemExit(run_suite(args.directory, args.pattern, args.exclude_pattern))
+    if args.min_tests < 1:
+        parser.error('--min-tests must be positive')
+    raise SystemExit(run_suite(args.directory, args.pattern, args.exclude_pattern, args.min_tests))

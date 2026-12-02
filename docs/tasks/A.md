@@ -29,3 +29,6 @@
 
 ## Первый запрос для Codex (копировать отдельно)
 Прочитай README.md, AGENTS.md, CONTRIBUTING.md, docs/ARCHITECTURE.md, docs/CONTRACTS.md, docs/SOURCES.md, docs/tasks/A.md. Выполняй только A01, не остальные задачи. Работай в ветке a/A01-gigachat, изменяй только agent_core/. Сначала проверь официальный SDK и законный бесплатный API; если ключ не задан, подготовь smoke script и инструкцию и остановись на реальном blocker, не запрашивай ключ в чате. Проверь tool-call и continuation, укажи точные версии и фактические результаты. Не меняй общие контракты, не отключай TLS, не коммить ключи. Выполни unit tests, scope check. Верни отчёт: файлы, команды, вывод тестов без секретов, модель/версии/лицензия, ограничения, рекомендация runtime. PR не объединяй сам.
+
+## Интеграционное уточнение COORD-02
+Первый настоящий Analyst к предзащите 5 декабря требует A02/B02/C02 + минимум A03/B03 и trusted gate/finalization B05 (включая receipt/digest, code/report/commit/artifacts/comment и human review). Минимальный независимый Analyst grader поставляет C02 раньше C04. Runtime — официальный SDK, собственный ограниченный последовательный цикл, один поток по ADR-002; LangChain/LangGraph/OpenHands пока не используются. Это подготовка частей существующих задач, без изменения contracts v1. См. docs/INTEGRATION_CHECKLIST.md.

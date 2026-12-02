@@ -1,11 +1,25 @@
 name: B02 compatibility
 on:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Immutable main SHA to validate against
+        type: string
+        required: true
 permissions:
   contents: read
 jobs:
   b02:
-    if: github.head_ref == 'coord/COORD-03-ci'
+    if: github.event.pull_request.number == 13 || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/integration.yml
     with:
+      base_sha: ${{ inputs.base_sha }}
       integration_ref: fc92833d513b3baab93da311d40a3e1c3cbc102c
+  b02-c02:
+    if: github.event.pull_request.number == 13 || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/integration.yml
+    with:
+      base_sha: ${{ inputs.base_sha }}
+      integration_ref: fc92833d513b3baab93da311d40a3e1c3cbc102c
+      additional_ref: 0bdc994056b696d47ebb50094bb03f2fec553779
