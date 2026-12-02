@@ -1,0 +1,13 @@
+**
+!backend
+!backend/*.py
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/migrations
+!backend/migrations/*.sql
+!contracts
+!contracts/*.py
+!data_platform
+!data_platform/projects
+!data_platform/projects/*/
+!data_platform/projects/*/project.json
