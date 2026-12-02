@@ -1,0 +1,24 @@
+{
+  "anomaly": "campaign index 0 on 2026-11-06 UTC: missingness and click log-odds shift; last campaign has no impressions",
+  "generator_version": "c02-v1",
+  "missing_publisher_category": 9,
+  "observed_until": "2026-11-11T00:00:00.000Z",
+  "parameters": {
+    "anomaly_ctr_multiplier": 3.0,
+    "anomaly_missing_rate": 0.6,
+    "campaigns": 4,
+    "impressions": 120,
+    "missing_rate": 0.08,
+    "seed": 20261201,
+    "users": 12
+  },
+  "sha256": "bc3e15c0e6c65a466c6da9e276ee266f9d9c7de59d86f8703cae82e379e56cd8",
+  "table_rows": {
+    "campaigns": 4,
+    "clicks": 8,
+    "events": 124,
+    "impressions": 120,
+    "rtb_requests": 144,
+    "users": 12
+  }
+}
