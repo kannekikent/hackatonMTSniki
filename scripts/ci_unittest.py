@@ -1,0 +1,55 @@
+import argparse
+import os
+import ipaddress
+from pathlib import Path
+import socket
+import sys
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+CONNECT = socket.socket.connect
+CONNECT_EX = socket.socket.connect_ex
+
+
+def offline_connect(sock, address, *, original=CONNECT):
+    # Windows asyncio uses a loopback socketpair internally. Permit loopback
+    # and Unix sockets, while preventing real external provider connections.
+    if sock.family in (socket.AF_INET, socket.AF_INET6):
+        try:
+            local = ipaddress.ip_address(address[0]).is_loopback
+        except ValueError:
+            local = False
+        if not local:
+            raise RuntimeError("External network forbidden in CI unit tests")
+    return original(sock, address)
+
+
+def run_suite(directory):
+    directory = Path(directory).resolve()
+    if not directory.is_dir():
+        raise ValueError(f"Missing test directory: {directory}")
+    sys.path.insert(0, str(directory.parent))
+    # Unit suites are offline. Real provider smoke is a separate manual operation.
+    with patch.object(socket.socket, "connect", offline_connect), patch.object(
+        socket.socket, "connect_ex", lambda sock, addr: offline_connect(sock, addr, original=CONNECT_EX)
+    ):
+        suite = unittest.defaultTestLoader.discover(str(directory))
+        if suite.countTestCases() == 0:
+            raise ValueError(f"No tests discovered: {directory}")
+        result = unittest.TextTestRunner(verbosity=2).run(suite)
+    if result.skipped:
+        print(f"ERROR: {len(result.skipped)} skipped tests; install dependencies / fix configuration", file=sys.stderr)
+    return 0 if result.wasSuccessful() and not result.skipped else 1
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Offline unittest discovery; empty/skip is an error")
+    parser.add_argument("directory")
+    args = parser.parse_args()
+    for key in list(os.environ):
+        if key.startswith("GIGACHAT_"):
+            del os.environ[key]
+    raise SystemExit(run_suite(args.directory))

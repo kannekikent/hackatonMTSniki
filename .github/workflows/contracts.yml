@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -24,7 +25,7 @@ jobs:
         run: |
           role="$(python scripts/check_pr_role.py --author "$PR_AUTHOR" --branch "$HEAD_BRANCH")"
           printf 'role=%s\n' "$role" >> "$GITHUB_OUTPUT"
-      - run: python -m unittest discover -s tests -v
+      - run: python scripts/ci_unittest.py tests
       - name: Scope check
         if: github.event_name == 'pull_request'
         env:

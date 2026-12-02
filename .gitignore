@@ -32,3 +32,10 @@ htmlcov/
 *.tar
 *.tar.gz
 Thumbs.db
+
+*.crt
+*.cer
+*.der
+*.p12
+*.pfx
+*.jks

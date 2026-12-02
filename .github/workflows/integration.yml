@@ -1,0 +1,107 @@
+name: Integration checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: integration-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  python-components:
+    name: ${{ matrix.component }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [agent_core, backend, data_platform, benchmark]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install uv for backend lockfile
+        if: matrix.component == 'backend'
+        run: python -m pip install uv==0.13.11
+      - name: Install GigaChat SDK lockfile
+        if: matrix.component == 'agent_core'
+        run: |
+          python -m pip install -r agent_core/spikes/requirements-a01.lock
+          python -m pip check
+          python -c 'import gigachat, httpx, pydantic'
+      - name: Install backend lockfile and test
+        if: matrix.component == 'backend'
+        run: |
+          uv sync --directory backend --frozen --python 3.11
+          uv run --directory backend --frozen python ../scripts/ci_unittest.py tests
+      - name: Check C01 dependency declaration
+        if: matrix.component == 'data_platform' || matrix.component == 'benchmark'
+        run: |
+          python -c 'import json; d=json.load(open("data_platform/dependencies.lock.json")); assert d["lock_version"] == 1 and d["python_target"] == "3.11" and d["third_party_dependencies"] == [], "C dependencies changed: configure locked installation before running tests"'
+      - name: Offline tests, fail on empty or skipped suite
+        if: matrix.component != 'backend'
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: python scripts/ci_unittest.py "$COMPONENT/tests"
+      - name: Verify reproducible fixture
+        if: matrix.component == 'data_platform'
+        run: python -m data_platform.fixture --check
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --engine-strict --no-audit --no-fund
+      - name: Tests (missing test files fail)
+        run: node --test frontend/tests/*.test.mjs
+      - name: Production build
+        run: npm --prefix frontend run build
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: coord02-ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and start disposable platform
+        working-directory: infrastructure
+        run: |
+          password="$(openssl rand -hex 32)"
+          echo "::add-mask::$password"
+          echo "B01_POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
+          export B01_POSTGRES_PASSWORD="$password"
+          docker compose config --quiet
+          docker compose up -d --build --wait --wait-timeout 180
+      - name: API, frontend proxy and database
+        run: |
+          python scripts/ci_compose_health.py
+          docker compose -f infrastructure/compose.yml exec -T db psql -v ON_ERROR_STOP=1 -U mts_platform -d mts_platform -c 'SELECT 1;'
+      - name: Cleanup disposable CI volumes
+        if: always()
+        run: docker compose -f infrastructure/compose.yml down --volumes --remove-orphans
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan changed commits without exposing secrets
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/ci_secrets.sh
