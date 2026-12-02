@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-02",
+  "timezone": "Asia/Yekaterinburg",
+  "source": "Developer executed production gateway smoke in local PowerShell and supplied screenshot of JSON output",
+  "code_commit": "782f0e38bec92781c991def212ac2566657444c8",
+  "command": "python -m agent_core.provider.smoke",
+  "model": "GigaChat",
+  "durations_rounded_to_decimals": 3,
+  "events": [
+    {
+      "kind": "model_usage",
+      "message": "Model attempt completed",
+      "data": {
+        "attempt": 1,
+        "model": "GigaChat",
+        "ok": true,
+        "error": null,
+        "seconds": 1.219,
+        "prompt_tokens": 22,
+        "completion_tokens": 5,
+        "total_tokens": 27
+      }
+    },
+    {
+      "event": "gateway_smoke",
+      "ok": true,
+      "model_attempts": 1.0,
+      "elapsed_s": 1.219
+    }
+  ],
+  "scope": "One production ModelGateway generation attempt, SDK-managed OAuth and TLS, exact A02_OK response validation",
+  "limitations": [
+    "Transport-level HTTP request count was not captured",
+    "This smoke does not execute a user ML task through B's ToolPort and GatePort"
+  ]
+}
