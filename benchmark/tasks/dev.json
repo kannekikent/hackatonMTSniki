@@ -46,7 +46,7 @@
     {
       "eval_id": "dev-etl-001",
       "phase": "dev",
-      "status": "design_only",
+      "status": "runnable",
       "expected_role": "engineer",
       "task": {
         "title": "Устранить дубли и сделать дневную витрину идемпотентной",
@@ -68,8 +68,8 @@
         "template_spec": "data_platform/projects/ads-etl/project.json",
         "fixture": "data_platform/fixtures/smoke.json",
         "baseline_stage": "C03",
-        "description": "C03: existing pipeline.py appends aggregates and joins before dedup; CSV/JSON exported from smoke fixture with exact duplicates.",
-        "input_variant": "Sort canonical impressions by impression_id, append first row twice; sort clicks by click_id, append first row once. Export null as empty CSV field; ISO UTC strings unchanged. Conflict case separately changes billed_cost_micros of one duplicate by +1."
+        "description": "C03 executable src/pipeline.py normalizes and checks UTC/types/FKs, but aggregates exact duplicates and appends the mart on repeated runs. Repair deduplication and idempotence; preserve existing validation.",
+        "input_variant": "Sort canonical impressions by impression_id, append first row twice; sort clicks by click_id, append first row once. Export null as empty CSV field; ISO UTC strings unchanged. Conflict case separately changes billed_cost_micros of one duplicate by +1. metadata.json adds schema_version/observed_until. CSV schema and entity fields remain advertising 1.0."
       },
       "expected_artifacts": [
         "artifacts/daily_campaign.csv",
@@ -82,7 +82,8 @@
           "Output columns exactly date,campaign_id,impressions,clicks,spend_micros",
           "Rows sorted by date,campaign_id; UTF-8 LF; integer counts and spend",
           "Output equals reference; repeat and shuffled-input output hashes equal",
-          "Separate public negative case: conflicting duplicate fails with no partial output"
+          "Separate public negative case: conflicting duplicate fails with no partial output",
+          "Task/policy/snapshot-bound B03 evidence for primary/repeat/shuffled/variant/empty/conflict; repeat reuses primary output state"
         ]
       }
     },

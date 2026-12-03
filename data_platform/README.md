@@ -1,8 +1,9 @@
-# Синтетическая рекламная среда C01/C02
+# Синтетическая рекламная среда C01–C03
 
-Только синтетика, Python 3.11, CPU, стандартная библиотека. Принятые схемы и байты fixture C01 сохранены. C02 добавляет настраиваемый генератор, рабочий baseline ads-analytics и материализацию отдельного учебного Git-репозитория. ETL/ML остаются design_only.
+Только синтетика, Python 3.11, CPU, стандартная библиотека. Принятые схемы и байты fixture C01 сохранены. C02 добавляет настраиваемый генератор, рабочий baseline ads-analytics и материализацию отдельного учебного Git-репозитория. C03 добавляет runnable ads-etl и task-bound независимую оценку. ML остаётся design_only.
 
 - [C02: запуск, generator, materialization и интеграция A/B](docs/C02.md).
+- [C03: ETL, доказательства исполнения и передача A/B](docs/C03.md).
 - [Сущности, поля, связи](docs/SCHEMA.md), [C01 seeds и временные окна](docs/REPRODUCIBILITY.md).
 - [Проекты](docs/PROJECTS.md), [источники и лицензии](docs/SOURCES.md).
 - schemas/advertising.json, schemas/ctr_policy.json: принятые машинные схемы C01.

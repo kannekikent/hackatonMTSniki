@@ -1,13 +1,14 @@
 {
   "spec_version": "1.0",
-  "status": "design_only",
+  "status": "runnable",
   "project_id": "ads-etl",
   "role": "engineer",
   "implementation_stage": "C03",
   "inputs": [
     "data/raw/impressions.csv",
     "data/raw/clicks.json",
-    "data/raw/campaigns.json"
+    "data/raw/campaigns.json",
+    "data/raw/metadata.json"
   ],
   "allowed_paths": [
     "src/",
@@ -31,7 +32,8 @@
     "data/raw/clicks.json",
     "data/raw/campaigns.json",
     "schemas/advertising.json",
-    "tests/test_pipeline.py"
+    "tests/test_pipeline.py",
+    "data/raw/metadata.json"
   ],
   "expected_artifacts": [
     "artifacts/daily_campaign.csv",
@@ -49,5 +51,19 @@
     "Deduplicate by entity primary key before join",
     "Conflicting duplicate rejected, exact duplicate removed",
     "Two runs and shuffled inputs yield identical canonical output"
+  ],
+  "template_dir": "data_platform/projects/ads-etl/template",
+  "materializer": "python -m data_platform.materialize_etl --destination <external-repo> --evaluation-dir <trusted-external-dir>",
+  "execution_argv": [
+    "python",
+    "-I",
+    "-B",
+    "src/pipeline.py",
+    "--input-dir",
+    "data/raw",
+    "--output-dir",
+    "artifacts",
+    "--report-dir",
+    "reports"
   ]
 }

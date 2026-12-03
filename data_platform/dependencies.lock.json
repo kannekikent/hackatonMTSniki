@@ -2,7 +2,7 @@
   "lock_version": 1,
   "python_target": "3.11",
   "third_party_dependencies": [],
-  "rationale": "C01/C02 use Python 3.11 standard library only. No third-party Python packages required.",
+  "rationale": "C01/C02/C03 use Python 3.11 standard library only. No third-party Python packages required.",
   "python_license": "PSF-2.0",
   "tested_python": "3.11.18"
 }
