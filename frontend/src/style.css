@@ -96,3 +96,14 @@ button:disabled {
 .task-list li + li {
   margin-top: 0.4rem;
 }
+
+article pre {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+article code {
+  overflow-wrap: anywhere;
+}

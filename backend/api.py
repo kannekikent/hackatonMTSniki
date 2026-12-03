@@ -8,6 +8,8 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from contracts.types import EventKind, Role, Status
+from projects import registered_projects
+from worker import append_event, ensure_transition
 
 
 class ApiError(Exception):
@@ -154,7 +156,8 @@ def get_run(db, run_id: UUID):
 def projects(request: Request, limit: Limit = 100, offset: Offset = 0):
     items = [
         ProjectView(project_id=p.project_id, title=p.title, description=p.description)
-        for p in request.app.state.projects.values() if p.runnable
+        for p in registered_projects(request.app.state.database, request.app.state.projects).values()
+        if p.runnable
     ]
     items.sort(key=lambda project: project.project_id)
     return {"items": items[offset:offset + limit]}
@@ -165,6 +168,8 @@ def create_task(request: Request, body: TaskInput):
     if "\x00" in body.title or "\x00" in body.description:
         raise ApiError(400, "invalid_input", "Task text contains an unsupported character.")
     project = request.app.state.projects.get(body.project_id)
+    if project and project.needs_registration:
+        project = registered_projects(request.app.state.database, {project.project_id: project})[project.project_id]
     if project is None:
         raise ApiError(404, "project_not_found", "Project not found.")
     if not project.runnable:
@@ -264,8 +269,26 @@ def cancel(request: Request, task_id: UUID):
 
 @router.post("/tasks/{task_id}/review", response_model=TaskView)
 def review(request: Request, task_id: UUID, body: ReviewInput):
+    if "\x00" in body.comment:
+        raise ApiError(400, "invalid_input", "Comment contains an unsupported character.")
     with request.app.state.database.connect(row_factory=dict_row) as db:
-        row = get_task(db, task_id)
-        if row["status"] != Status.READY:
+        locked = db.execute("""
+            SELECT t.status, r.run_id, r.status AS run_status FROM mts.tasks t
+            LEFT JOIN mts.runs r USING (task_id) WHERE t.task_id = %s FOR UPDATE OF t
+        """, (task_id,)).fetchone()
+        if locked is None:
+            raise ApiError(404, "task_not_found", "Task not found.")
+        if locked["status"] != Status.READY or locked["run_status"] != Status.READY:
             raise ApiError(409, "invalid_transition", "Task is not ready for review.")
-    raise ApiError(503, "review_unavailable", "Trusted finalization is not available in B02.")
+        target = Status.ACCEPTED if body.decision == "accept" else Status.REJECTED
+        ensure_transition(Status.READY, target)
+        db.execute("""
+            UPDATE mts.tasks SET status = %s, updated_at = clock_timestamp() WHERE task_id = %s
+        """, (target.value, task_id))
+        db.execute("UPDATE mts.runs SET status = %s WHERE run_id = %s",
+                   (target.value, locked["run_id"]))
+        db.execute("""
+            INSERT INTO mts.comments (comment_id, task_id, kind, body) VALUES (%s, %s, 'review', %s)
+        """, (uuid4(), task_id, body.comment or f"Result {target.value}."))
+        append_event(db, locked["run_id"], "status", "Human review recorded.", {"status": target.value})
+        return get_task(db, task_id)
