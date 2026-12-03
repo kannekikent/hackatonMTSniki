@@ -11,7 +11,7 @@
 5. A выполняет GigaChat spike, B — запуск шаблона, C — подготовку схемы и контрольных задач. Решение по SDK фиксирует владелец до A02. Эти задачи не входят в INIT-01.
 
 ## Что есть сейчас
-A01, B01 и C01 приняты и объединены: официальный SDK spike с реальными tool-call/continuation, локальные API/UI/PostgreSQL/Compose и спецификации данных/воспроизводимый fixture. Рабочий runtime, task API/worker, Sandbox и независимый grader ещё разрабатываются. Текущее состояние и SHA — в [PROJECT_STATE.md](PROJECT_STATE.md), решение — [ADR-002](docs/decisions/002-runtime.md), запуск платформы — [infrastructure/README.md](infrastructure/README.md).
+A01/A02/B01/B02/C01/C02 приняты и объединены: официальный SDK gateway и bounded runtime, локальные API/UI/PostgreSQL/очередь, генератор и Analyst template с независимым data-only grader. Настоящие ToolPort/Sandbox/adapter/trusted finalization и специализированный Analyst — третья волна A03/B03; полного E2E пока нет. Текущее состояние и SHA — в [PROJECT_STATE.md](PROJECT_STATE.md), [матрица третьей волны](docs/WAVE3_INTEGRATION.md), решение — [ADR-002](docs/decisions/002-runtime.md), запуск платформы — [infrastructure/README.md](infrastructure/README.md).
 
 Следующий milestone — настоящий Data Analyst к предзащите 5 декабря 2026: [integration checklist](docs/INTEGRATION_CHECKLIST.md). Команды CI и ограничения — [CI.md](docs/CI.md).
 
