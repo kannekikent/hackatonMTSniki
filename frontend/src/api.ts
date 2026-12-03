@@ -55,3 +55,46 @@ export const api = {
   }),
   cancel: (id: string) => request<Task>("/tasks/" + encodeURIComponent(id) + "/cancel", { method: "POST" }),
 };
+
+export interface Run {
+  role: "analyst" | "engineer" | "ml_engineer" | null;
+  status: TaskStatus;
+  result: { commit_sha: string | null; receipt_id: string | null; error: string | null } | null;
+}
+
+export interface Artifact {
+  artifact_id: string;
+  name: string;
+}
+
+export interface Grade {
+  passed: boolean;
+  checks: { name: string; passed: boolean; detail: string }[];
+  candidate_sha256: string;
+}
+
+function runPath(id: string) {
+  return "/runs/" + encodeURIComponent(id);
+}
+
+export const resultsApi = {
+  run: (id: string, signal?: AbortSignal) => request<Run>(runPath(id), { signal }),
+  artifacts: (id: string, signal?: AbortSignal) =>
+    request<{ items: Artifact[] }>(runPath(id) + "/artifacts", { signal }),
+  url: (runId: string, artifactId: string) =>
+    "/api/v1" + runPath(runId) + "/artifacts/" + encodeURIComponent(artifactId),
+  review: (id: string, decision: "accept" | "reject", comment: string) =>
+    request<Task>("/tasks/" + encodeURIComponent(id) + "/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision, comment }),
+    }),
+};
+
+export async function readArtifact(runId: string, artifactId: string, signal?: AbortSignal) {
+  const response = await fetch(resultsApi.url(runId, artifactId), { cache: "no-store", signal });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  return response.text();
+}

@@ -213,12 +213,23 @@ def tick(queue: Queue, runner=fake_runner, *, project_id: str = FIXTURE_ID):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Trusted B02 queue worker")
-    parser.add_argument("--fake", action="store_true", help="process only the synthetic B02 fixture")
+    parser = argparse.ArgumentParser(description="Trusted platform worker")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--fake", action="store_true", help="process only the synthetic B02 fixture")
+    mode.add_argument("--real", action="store_true", help="run the registered analytics project")
+    mode.add_argument("--register", action="store_true", help="materialize and register ads-analytics")
     parser.add_argument("--once", action="store_true", help="run one recovery and claim cycle")
+    parser.add_argument("--state-dir", help="private host directory outside the platform checkout")
+    parser.add_argument("--dataset", help="trusted C02 dataset for registration")
+    parser.add_argument("--timeout", type=int, default=1200)
     args = parser.parse_args()
-    if not args.fake or os.environ.get("B02_FIXTURE_MODE") != "1":
-        parser.error("B02 requires --fake and B02_FIXTURE_MODE=1; agent execution is disabled.")
+    if args.fake and os.environ.get("B02_FIXTURE_MODE") != "1":
+        parser.error("--fake requires B02_FIXTURE_MODE=1")
+    if not args.fake and not args.state_dir:
+        parser.error("--state-dir is required")
+    if not 1 <= args.timeout <= 1200:
+        parser.error("--timeout must be between 1 and 1200 seconds")
+
     stop = StopEvent()
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.set())
@@ -226,10 +237,37 @@ def main():
         with DatabaseSettings.from_env().connect(autocommit=True, row_factory=dict_row) as db:
             if not acquire_worker(db):
                 raise SystemExit("Another worker already owns the queue.")
-            print("B02 fake worker active for the synthetic fixture.", flush=True)
             queue = Queue(db)
+            if not args.fake:
+                from pathlib import Path
+
+                from workspace import ROOT, external_state, register
+
+                state = external_state(Path(args.state_dir))
+                if args.register:
+                    sha = register(db, state, **({"dataset": Path(args.dataset).absolute()}
+                                                 if args.dataset else {}))
+                    print(f"Registered ads-analytics at {sha}.")
+                    return
+                from controller import real_tick
+                from sandbox import DockerSandbox
+
+                executable = Path(os.environ.get("B03_AGENT_PYTHON",
+                                                  ROOT / "agent_core/.venv/bin/python")).absolute()
+                if not executable.is_file() or not os.environ.get("GIGACHAT_CREDENTIALS") or not (
+                    os.environ.get("GIGACHAT_MODEL") or os.environ.get("GIGACHAT_MODEL_ANALYST")
+                ):
+                    raise SystemExit("A02 interpreter and local provider configuration required.")
+                sandbox = DockerSandbox(state)
+                sandbox.reap()
+                print("B03 trusted worker active for ads-analytics.", flush=True)
+            else:
+                print("B02 fake worker active for the synthetic fixture.", flush=True)
             while not stop.is_set():
-                tick(queue)
+                if args.fake:
+                    tick(queue)
+                else:
+                    real_tick(queue, state, sandbox, stop, executable, args.timeout)
                 if args.once or stop.wait(1):
                     break
     except Exception as error:
