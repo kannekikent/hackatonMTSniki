@@ -21,6 +21,9 @@ def stage_inputs(candidate_dir, evaluation_dir, destination):
     with root_fd(destination.parent):
         pass
     policy = read_json(evaluation, "policy.json")
+    if isinstance(policy, dict) and policy.get("task_id") == "dev-etl-001":
+        from benchmark.etl_execution import stage_inputs as stage_etl
+        return stage_etl(candidate, evaluation, destination)
     if set(policy["cases"]) != {"primary", "variant", "empty"}:
         raise ValueError("unknown controlled cases")
     payloads = {}
@@ -38,6 +41,9 @@ def stage_inputs(candidate_dir, evaluation_dir, destination):
 def collect_execution(candidate_dir, evaluation_dir, case_results, *, runner="b03-sandbox-v1"):
     candidate, evaluation = separate_roots(candidate_dir, evaluation_dir)
     policy = read_json(evaluation, "policy.json", MAX_META)
+    if isinstance(policy, dict) and policy.get("task_id") == "dev-etl-001":
+        from benchmark.etl_execution import collect_execution as collect_etl
+        return collect_etl(candidate, evaluation, case_results, runner=runner)
     if runner not in ("b03-sandbox-v1", "trusted-fixture-v1"):
         raise ValueError("unknown runner")
     if runner == "trusted-fixture-v1" and not policy["allow_fixture_evidence"]:

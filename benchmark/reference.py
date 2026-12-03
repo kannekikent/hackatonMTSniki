@@ -85,7 +85,7 @@ def compare_metrics(actual, expected):
     return same(actual, expected) and all(same(by_id[row["campaign_id"]], row) for row in expected["campaigns"])
 
 
-def validate_report(content):
+def validate_report(content, *, entrypoint="analyze.py"):
     text = content.decode("utf-8")
     groups = (("method", "метод"), ("results", "результаты"),
               ("limitations", "ограничения"), ("reproduction", "воспроизведение"))
@@ -97,5 +97,5 @@ def validate_report(content):
     for alternatives in groups:
         if not any(title in alternatives and len(body) >= 12 for title, body in sections):
             raise ValueError("report section missing or empty")
-    if "analyze.py" not in text:
+    if entrypoint not in text:
         raise ValueError("reproduction command missing")

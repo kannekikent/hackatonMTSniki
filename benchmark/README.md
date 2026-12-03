@@ -1,6 +1,6 @@
-# Независимая оценка C02
+# Независимая оценка C02/C03
 
-`dev-analytics-001` и ads-analytics — runnable. ETL/ML задания в tasks/dev.json остаются design_only. Общий интерфейс v1 сохранён:
+`dev-analytics-001` и ads-analytics — runnable. C03 добавляет runnable dev-etl-001 и task-bound c03-execution-v1; ML остаётся design_only. Общий интерфейс v1 сохранён:
 
 ```python
 grade(task_id: str, candidate_dir: Path, evaluation_dir: Path) -> dict
@@ -18,6 +18,7 @@ CLI: единственный JSON в stdout, exit 0 = прошёл, 1 = не п
 Локальные положительные тесты используют **доверенные fixtures результатов**, fixture_mode=1, execution_verified=0; обычная materialization запрещает этот режим. Ни реальный GigaChat, ни B03 sandbox здесь не имитируются. Для настоящего gate B обязан принимать только fixture_mode=0, execution_verified=1, все checks и финальный digest по общему контракту.
 
 - [Точные инструкции A/B и границы C02](../data_platform/docs/C02.md).
+- [C03: ETL inputs, repeat state и evidence](../data_platform/docs/C03.md).
 - [Общий протокол и финальная оценка](docs/EVALUATION.md).
 - [План 15 dev + 15 final](docs/TASK_PLAN.md).
 

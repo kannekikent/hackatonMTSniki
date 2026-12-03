@@ -1,6 +1,6 @@
 # Учебные проекты: C01 и C02
 
-`projects/<project_id>/project.json` — машинный план исходных файлов, входов, allowed/protected paths, артефактов и независимых проверок. В C02 ads-analytics имеет статус runnable и материализуется из template/ отдельной командой; ads-etl/ads-ml остаются design_only до C03. Инструкции: [C02](C02.md). B не должен выдавать design_only как runnable. Каждый будущий baseline — отдельный чистый Git-репозиторий с неизменяемым base SHA и осмысленным исходным кодом, не пустой каталог.
+`projects/<project_id>/project.json` — машинный план исходных файлов, входов, allowed/protected paths, артефактов и независимых проверок. В C02 ads-analytics имеет статус runnable и материализуется из template/ отдельной командой; C03 добавляет runnable ads-etl (см. [инструкции](C03.md)); ads-ml остаётся design_only. Инструкции: [C02](C02.md). B не должен выдавать design_only как runnable. Каждый будущий baseline — отдельный чистый Git-репозиторий с неизменяемым base SHA и осмысленным исходным кодом, не пустой каталог.
 
 ## ads-analytics — Data Analyst, C02
 
@@ -36,7 +36,7 @@ artifacts/               # пишет агент
 reports/                 # пишет агент
 ```
 
-Начальная программа C03 имеет дефекты append вместо replace и join до dedup. Агент меняет `src/`, `artifacts/`, `reports/`. Результат — `artifacts/daily_campaign.csv`, отчёт и метрики: input_rows, duplicate_rows_removed, output_rows, rejected_rows, output_sha256 (строка в отчёте/metrics артефакте, не числовых grader metrics). PK-dedup до join: точные дубли удаляются, конфликт одинаковых PK вызывает ошибку без частичного результата. Сортировка date,campaign_id; строки только для существовавших показов (sparse-витрина); даты UTC. Колонки ровно date,campaign_id,impressions,clicks,spend_micros. Писать UTF-8 LF в temp, атомарно заменять результат, не накапливать строки.
+Начальная программа C03 реализована: src/pipeline.py исполняет нормализацию и агрегацию, но содержит два дефекта append вместо replace и aggregate до dedup. Четвёртый raw input metadata.json задаёт schema_version/observed_until для проверки времени. Агент меняет `src/`, `artifacts/`, `reports/`. Результат — `artifacts/daily_campaign.csv`, отчёт и метрики: input_rows, duplicate_rows_removed, output_rows, rejected_rows, output_sha256 (строка в отчёте/metrics артефакте, не числовых grader metrics). PK-dedup до join: точные дубли удаляются, конфликт одинаковых PK вызывает ошибку без частичного результата. Сортировка date,campaign_id; строки только для существовавших показов (sparse-витрина); даты UTC. Колонки ровно date,campaign_id,impressions,clicks,spend_micros. Писать UTF-8 LF в temp, атомарно заменять результат, не накапливать строки.
 
 Независимая reference-агрегация, schema/keys и сравнение результатов двух sandbox-запусков плюс перестановки raw-строк. Ошибочный вход проверяется отдельно, не портит валидный fixture. Семантические проверки важнее самоописания идемпотентности.
 

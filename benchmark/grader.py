@@ -12,6 +12,9 @@ TASK_ID = "dev-analytics-001"
 
 
 def grade(task_id: str, candidate_dir: Path, evaluation_dir: Path) -> dict:
+    if task_id == "dev-etl-001":
+        from benchmark.etl_grader import grade_etl
+        return grade_etl(task_id, candidate_dir, evaluation_dir)
     checks = []
     metrics = {"execution_verified": 0, "fixture_mode": 0}
 
