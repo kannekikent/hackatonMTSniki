@@ -115,3 +115,83 @@ bash infrastructure/test-backend-postgres.sh
 
 Описание схемы, интерфейса worker и вычисления digest — в
 [backend/README.md](../backend/README.md).
+
+## B03 · ads-analytics
+
+Для B03 нужны Linux-контейнеры, локальный Docker context с Unix-сокетом,
+Git, Python 3.11 и uv. На macOS используйте Docker Desktop и включите в
+нём доступ к каталогу, где будут находиться рабочие копии. Для запуска из
+Windows используйте WSL2. Команды ниже выполняются из корня репозитория.
+Сначала подготовьте `infrastructure/.env` по шагам выше.
+
+```sh
+docker compose --env-file infrastructure/.env -f infrastructure/compose.yml \
+  -f infrastructure/worker-host.yml up -d --build --wait --wait-timeout 120
+uv sync --directory backend --frozen
+uv sync --directory agent_core --frozen
+
+umask 077
+export B03_STATE="$(cd .. && pwd -P)/.mts-analytics-local"
+mkdir -p "$B03_STATE"
+sed -n 's/^B02_APP_PASSWORD=//p' infrastructure/.env > "$B03_STATE/app-password"
+export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=55432 POSTGRES_USER=mts_app
+export POSTGRES_PASSWORD_FILE="$B03_STATE/app-password"
+export PYTHONPATH="$PWD"
+uv run --directory backend --frozen python -m worker --register --state-dir "$B03_STATE"
+docker pull python:3.11.18-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
+curl -fsS http://127.0.0.1:5173/api/v1/projects
+```
+
+Команда регистрации материализует учебный Git-репозиторий и приватные данные
+проверки C02 за пределами исходников платформы. По умолчанию используется
+smoke-датасет. Для локального синтетического demo передайте `--dataset` с
+абсолютным путём к валидному JSON C02. Меняйте датасет после завершения
+предыдущих задач. Задачи с прежним base SHA получают ошибку
+`baseline_unavailable` при смене зарегистрированного baseline.
+Храните каталог состояния и именованный том PostgreSQL между запусками.
+
+В той же оболочке настройте `GIGACHAT_CREDENTIALS` и `GIGACHAT_MODEL` по
+[инструкции A02](../agent_core/README.md). При необходимости укажите
+`GIGACHAT_CA_BUNDLE_FILE`. Используйте доверенный локальный источник
+переменных с правами доступа владельца. Секреты получает только процесс
+агента, которому нужен провайдер. Для штатного запуска выполните:
+
+```sh
+uv run --directory backend --frozen python -m worker --real --state-dir "$B03_STATE"
+```
+
+В [интерфейсе](http://127.0.0.1:5173/) выберите «Аналитика рекламных событий»
+и создайте задачу для `dev-analytics-001` с описанием «Посчитай показы,
+уникальные клики в течение 24 часов, CTR и пропуски категории по кампаниям».
+Успешная независимая проверка открывает отчёт, изменения и кнопки решения.
+Остановка worker через Ctrl+C прерывает работу, убирает запущенные им
+sandbox-контейнеры и затем позволяет остановить Compose:
+
+```sh
+docker compose --env-file infrastructure/.env -f infrastructure/compose.yml \
+  -f infrastructure/worker-host.yml down
+```
+
+Обычный Compose без `worker-host.yml` не публикует PostgreSQL. В режиме с
+локальным worker порт PostgreSQL доступен только на loopback. У FastAPI и
+Nginx отсутствует доступ к Docker-сокету. Не выставляйте этот локальный
+интерфейс с правом review в общую сеть. Модельный процесс A02 содержит
+доверенный код из checkout и работает на хосте. Сгенерированный Python
+выполняется внутри ограниченных контейнеров. Настройки рассчитаны на
+локальные учебные проекты с синтетическими данными.
+
+Для повторного прогона проверок из корня:
+
+```sh
+python3.11 -m unittest discover -s tests -v
+python3.11 scripts/ci_run_component.py backend
+B02_PG_HOST_PORT=55433 bash infrastructure/test-backend-postgres.sh
+npm --prefix frontend test
+npm --prefix frontend run build
+PYTHONPATH="$PWD:$PWD/backend" backend/.venv/bin/python infrastructure/probe-b03-sandbox.py
+```
+
+Пробы читают лимиты из cgroup v2 и запускают кратковременные контейнеры с
+синтетическими файлами. Worker использует один активный lease. При жёсткой
+остановке следующий запуск worker с тем же каталогом очищает оставшиеся
+sandbox-ресурсы и закрывает задачу после истечения аренды.

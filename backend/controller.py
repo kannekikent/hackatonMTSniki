@@ -1,0 +1,242 @@
+"""Host-only controller for the real A02/C02 trusted pipeline."""
+
+from dataclasses import asdict, replace
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import selectors
+import shutil
+import subprocess
+import time
+from uuid import uuid4
+
+from psycopg.types.json import Jsonb
+
+from contracts.types import AgentOutcome, EventKind, Role, Status, ToolCall
+from gate import AnalyticsGate, prepare_publication
+from sandbox import SandboxError, kill_process
+from worker import LostLease, append_event
+from workspace import PROJECT_ID, ROOT, WorkspaceTools, clone_candidate
+
+
+class RunInterrupted(Exception):
+    pass
+
+
+class RunGuard:
+    def __init__(self, queue, job, stop, seconds):
+        self.queue = queue
+        self.job = job
+        self.stop = stop
+        self.deadline = time.monotonic() + seconds
+        self.last = 0
+
+    def __call__(self):
+        now = time.monotonic()
+        if self.stop.is_set():
+            raise RunInterrupted("worker_stopping")
+        if now >= self.deadline:
+            raise RunInterrupted("run_deadline")
+        if now - self.last >= 1:
+            if self.queue.renew(self.job):
+                raise RunInterrupted("cancel_requested")
+            self.last = now
+
+
+def agent_env():
+    return {key: value for key, value in os.environ.items()
+            if key.startswith("GIGACHAT_") or key in {
+                "AGENT_MAX_CONTEXT_BYTES", "AGENT_MAX_TOOL_RESULT_BYTES", "SSL_CERT_FILE",
+                "SSL_CERT_DIR", "PATH", "LANG", "TMPDIR",
+            }} | {"PYTHONPATH": f"{ROOT}:{ROOT / 'backend'}", "PYTHONUTF8": "1",
+                  "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def agent_messages(process, guard):
+    line = bytearray()
+    with selectors.DefaultSelector() as selector:
+        selector.register(process.stdout, selectors.EVENT_READ)
+        while True:
+            guard()
+            if not selector.select(0.1):
+                continue
+            data = os.read(process.stdout.fileno(), 4096)
+            if not data:
+                raise ValueError("agent_disconnected")
+            line.extend(data)
+            while b"\n" in line:
+                end = line.index(b"\n")
+                if end > 65536:
+                    raise ValueError("agent_message_limit")
+                yield json.loads(line[:end])
+                del line[:end + 1]
+            if len(line) > 65536:
+                raise ValueError("agent_message_limit")
+
+
+def send(process, body):
+    raw = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    if len(raw) >= 65536:
+        raise ValueError("agent_message_limit")
+    process.stdin.write(raw + b"\n")
+    process.stdin.flush()
+
+
+def agent_event(queue, job, message):
+    kind = EventKind(message["kind"])
+    data = message["data"]
+    if not isinstance(data, dict):
+        raise ValueError("invalid_agent_event")
+    with queue.db.transaction():
+        queue._lock_active(job)
+        safe = {}
+        if kind == EventKind.ROUTED:
+            role = Role(data["role"])
+            if role != Role.ANALYST:
+                raise RunInterrupted("analyst_route_required")
+            queue.db.execute("UPDATE mts.runs SET role = %s WHERE run_id = %s",
+                             (role.value, job.run_id))
+            safe["role"] = role.value
+        elif kind in {EventKind.TOOL_STARTED, EventKind.TOOL_FINISHED}:
+            name = data.get("name")
+            if name in {"search_docs", "list_files", "read_file", "write_file", "run_command"}:
+                safe["name"] = name
+            if type(data.get("ok")) is bool:
+                safe["ok"] = data["ok"]
+        elif kind == EventKind.GATE and type(data.get("passed")) is bool:
+            safe["passed"] = data["passed"]
+        append_event(queue.db, job.run_id, kind.value, kind.value.replace("_", " ").capitalize() + ".", safe)
+
+
+def invoke_agent(executable, context, tools, gate, queue, job, guard) -> AgentOutcome:
+    child = subprocess.Popen(
+        [str(executable), "-B", "-m", "agent_process"], cwd=ROOT, env=agent_env(),
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    try:
+        send(child, asdict(context))
+        for message in agent_messages(child, guard):
+            action = message["action"]
+            if action == "outcome":
+                result = message["result"]
+                # Validate the outcome and discard unsigned metrics or model-supplied error text.
+                if type(result["succeeded"]) is not bool:
+                    raise ValueError("invalid_agent_result")
+                return AgentOutcome(result["succeeded"], Role(result["role"]) if result["role"] else None,
+                                    result["receipt_id"], result["report_path"], error=None)
+            if action == "tool":
+                result = asdict(tools.call(ToolCall(**message["request"])))
+            elif action == "cancelled":
+                result = {"cancelled": tools.cancelled()}
+            elif action == "emit":
+                agent_event(queue, job, message)
+                result = {}
+            elif action == "gate":
+                if not queue.advance(job, Status.VALIDATING):
+                    raise RunInterrupted("cancel_requested")
+                receipt = gate.check()
+                guard()
+                if not receipt.passed:
+                    if not queue.advance(job, Status.RUNNING):
+                        raise RunInterrupted("cancel_requested")
+                result = asdict(receipt)
+            else:
+                raise ValueError("unknown_agent_action")
+            send(child, result)
+    finally:
+        if child.poll() is None:
+            kill_process(child)
+        child.stdin.close()
+        child.stdout.close()
+    raise ValueError("agent_disconnected")
+
+
+def publish(queue, job, receipt, commit, files, guard):
+    guard()
+    if len(files) != 4 or {name for name, _, _ in files} != {
+        "report.md", "metrics.json", "changes.diff", "grader.json",
+    } or not all(data for _, _, data in files):
+        raise ValueError("publication_artifacts_required")
+    with queue.db.transaction():
+        row = queue._lock_active(job)
+        if row["cancel_requested_at"] is not None:
+            raise RunInterrupted("cancel_requested")
+        if row["status"] != Status.VALIDATING or row["role"] != Role.ANALYST or not receipt.passed:
+            raise ValueError("publication_forbidden")
+        artifact_ids = []
+        for name, media_type, data in files:
+            artifact_id = uuid4()
+            queue.db.execute("""
+                INSERT INTO mts.artifacts
+                    (artifact_id, run_id, name, media_type, size_bytes, sha256, content)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """, (artifact_id, job.run_id, name, media_type, len(data), sha256(data).hexdigest(), data))
+            artifact_ids.append(str(artifact_id))
+        queue.db.execute("""
+            INSERT INTO mts.comments (comment_id, task_id, kind, body) VALUES (%s, %s, 'tracker', %s)
+        """, (uuid4(), row["task_id"], f"C02 verification passed. Commit {commit}."))
+        queue._task_status(row["task_id"], Status.VALIDATING, Status.READY)
+        outcome = {
+            "outcome": {"succeeded": True, "role": Role.ANALYST.value},
+            "receipt_id": receipt.receipt_id, "report_path": "reports/report.md",
+            "metrics": receipt.metrics, "commit_sha": commit,
+            "base_commit_sha": row["base_commit_sha"], "artifact_ids": artifact_ids, "error": None,
+        }
+        published = queue.db.execute("""
+            UPDATE mts.runs SET status = 'ready_for_review', finished_at = clock_timestamp(),
+                candidate_sha256 = %s, result = %s, lease_token = NULL, lease_expires_at = NULL
+            WHERE run_id = %s AND lease_token = %s AND lease_expires_at > clock_timestamp()
+        """, (receipt.candidate_sha256, Jsonb(outcome), job.run_id, job.token))
+        if published.rowcount != 1:
+            raise LostLease("Publication lease expired.")
+        append_event(queue.db, job.run_id, "status", "Independent verification passed.",
+                     {"status": Status.READY.value})
+        if time.monotonic() >= guard.deadline or guard.stop.is_set():
+            raise RunInterrupted("run_deadline")
+
+
+def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int):
+    queue.recover()
+    job = queue.claim(PROJECT_ID)
+    if job is None:
+        return False
+    area, published = None, False
+    guard = RunGuard(queue, job, stop, timeout)
+    try:
+        row = queue.db.execute("""
+            SELECT * FROM mts.registered_projects WHERE project_id = %s
+        """, (job.task.project_id,)).fetchone()
+        if (row is None or row["base_commit_sha"] != job.base_commit_sha
+                or tuple(row["allowed_paths"]) != job.task.allowed_paths):
+            raise RunInterrupted("baseline_unavailable")
+        area, checkout, candidate, evaluation = clone_candidate(row, state, job.run_id, guard)
+        if not queue.advance(job, Status.RUNNING):
+            return True
+        tools = WorkspaceTools(candidate, job.task.allowed_paths, sandbox, guard)
+        gate = AnalyticsGate(candidate, evaluation, area, job.task.allowed_paths, sandbox, guard)
+        context = replace(job.context(), timeout_s=timeout)
+        outcome = invoke_agent(executable, context, tools, gate, queue, job, guard)
+        if not outcome.succeeded:
+            raise RunInterrupted("agent_failed")
+        receipt, commit, files = prepare_publication(gate, checkout, job.base_commit_sha, outcome, guard)
+        publish(queue, job, receipt, commit, files, guard)
+        published = True
+    except LostLease:
+        pass
+    except (RunInterrupted, ValueError, OSError, SandboxError, KeyError, TypeError) as error:
+        code = str(error) if isinstance(error, RunInterrupted) else "controller_failed"
+        try:
+            queue.finish_failure(job, code)
+        except LostLease:
+            pass
+    finally:
+        if area is not None:
+            if published:
+                for folder in area.iterdir():
+                    if folder.name != "commit":
+                        shutil.rmtree(folder)
+            else:
+                shutil.rmtree(area)
+    return True

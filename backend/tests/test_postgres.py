@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from hashlib import sha256
 import os
-from threading import Barrier
+from threading import Barrier, Event
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
 from uuid import UUID, uuid4
@@ -13,7 +13,8 @@ from fastapi.testclient import TestClient
 from psycopg.errors import InsufficientPrivilege, UniqueViolation
 from psycopg.rows import dict_row
 
-from contracts.types import AgentOutcome, Status
+from contracts.types import AgentOutcome, Check, GateReceipt, Status
+from controller import RunGuard, agent_event, publish
 from database import DatabaseSettings, read_password
 from main import app
 from migrate import migrate
@@ -63,7 +64,7 @@ class PostgresTests(TestCase):
         migrate(self.admin, self.app_settings.password)
         with self.admin.connect() as db:
             self.assertEqual(db.execute("SELECT version FROM mts.schema_migrations").fetchall(),
-                             [("001_platform.sql",)])
+                             [("001_platform.sql",), ("002_sandbox.sql",)])
         self.assertEqual(self.task(task_id)["status"], "queued")
 
     def test_app_user_cannot_create_or_modify_admin_tables(self):
@@ -83,6 +84,33 @@ class PostgresTests(TestCase):
         ):
             with self.assertRaises(InsufficientPrivilege):
                 self.db.execute(statement)
+
+    def test_trusted_publication_and_human_decisions(self):
+        for decision, status in (("accept", "accepted"), ("reject", "rejected")):
+            with self.subTest(decision=decision):
+                task_id = self.create(decision)
+                job = self.queue.claim(FIXTURE_ID)
+                self.assertTrue(self.queue.advance(job, Status.RUNNING))
+                agent_event(self.queue, job, {"kind": "routed", "data": {"role": "analyst"}})
+                self.assertTrue(self.queue.advance(job, Status.VALIDATING))
+                receipt = GateReceipt("test-receipt", "f" * 64, (Check("typed_data", True),))
+                guard = RunGuard(self.queue, job, Event(), 30)
+                verify = f"/api/v1/tasks/{task_id}/review"
+                request = {"decision": decision, "comment": "Review test"}
+                self.assertEqual(self.client.post(verify, json=request).status_code, 409)
+                with self.assertRaisesRegex(ValueError, "publication_artifacts_required"):
+                    publish(self.queue, job, receipt, "a" * 40, [], guard)
+                self.assertEqual(self.task(task_id)["status"], "validating")
+                paths = ("report.md", "metrics.json", "changes.diff", "grader.json")
+                files = [(name, "text/plain", b"test content") for name in paths]
+                publish(self.queue, job, receipt, "a" * 40, files, guard)
+                self.assertEqual(self.task(task_id)["status"], "ready_for_review")
+                artifact_url = f"/api/v1/runs/{job.run_id}/artifacts"
+                returned = self.client.get(artifact_url).json()["items"]
+                self.assertEqual({item["name"] for item in returned}, set(paths))
+                self.assertEqual(self.client.post(verify, json=request).json()["status"], status)
+                self.assertEqual(self.run_view(job.run_id)["status"], status)
+                self.assertEqual(self.client.post(verify, json=request).status_code, 409)
 
     def test_creation_trusted_config_and_stable_list_filters(self):
         one, two, three = [self.create(title) for title in ("One", "Two", "Three")]

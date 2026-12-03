@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, type Project, type RunEvent, type Task, type TaskStatus } from "./api";
+import { RunResult } from "./RunResult";
+import { api, resultsApi, type Run, type Project, type RunEvent, type Task, type TaskStatus } from "./api";
 
 const labels: Record<TaskStatus, string> = {
   queued: "В очереди",
@@ -24,6 +25,8 @@ export function TasksPanel() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selected, setSelected] = useState("");
   const [task, setTask] = useState<Task | null>(null);
+  const [run, setRun] = useState<Run | null>(null);
+  const [refresh, setRefresh] = useState(0);
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [actionError, setActionError] = useState("");
   const [pollError, setPollError] = useState("");
@@ -47,6 +50,7 @@ export function TasksPanel() {
 
   useEffect(() => {
     setTask(null);
+    setRun(null);
     setEvents([]);
     setPollError("");
     if (!selected) {
@@ -67,10 +71,14 @@ export function TasksPanel() {
         setTasks(items => items.map(item => item.task_id === selected ? current : item));
         let eventPagesRemain = false;
         if (current.run_id) {
-          const page = await api.events(current.run_id, cursor, abort.signal);
+          const [page, run] = await Promise.all([
+            api.events(current.run_id, cursor, abort.signal),
+            resultsApi.run(current.run_id, abort.signal),
+          ]);
           if (abort.signal.aborted) {
             return;
           }
+          setRun(run);
           cursor = page.next_after;
           eventPagesRemain = page.items.length === 100;
           setEvents(items => [...items, ...page.items]);
@@ -92,7 +100,7 @@ export function TasksPanel() {
       abort.abort();
       window.clearTimeout(timer);
     };
-  }, [selected]);
+  }, [selected, refresh]);
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -166,6 +174,9 @@ export function TasksPanel() {
             <button onClick={() => void cancel(task.task_id)} disabled={task.task_id === cancelRequested}>
               {task.task_id === cancelRequested ? "Отмена запрошена" : "Запросить отмену"}
             </button>
+          )}
+          {task.run_id && run && (
+            <RunResult key={task.run_id} task={task} run={run} onReviewed={() => setRefresh(value => value + 1)} />
           )}
           <h4>События запуска</h4>
           {events.length ? (
