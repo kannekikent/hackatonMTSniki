@@ -6,6 +6,17 @@ from gigachat.models import Messages
 
 from contracts.types import Check, GateReceipt, RunContext, Task, ToolResult
 from agent_core.provider import GatewaySettings
+from agent_core.runtime.runner import AgentRuntime
+
+
+class CoreRuntime(AgentRuntime):
+    """Isolate existing generic loop tests from the production Analyst policy.
+
+    The real entry point always constructs the production runtime. Full staged
+    Analyst integration is covered separately using the real ModelGateway.
+    """
+    def _workflow(self, context, reads):
+        return None
 
 
 SECRET = "offline-credential-secret"

@@ -58,17 +58,53 @@ fixture_mode=0 и SHA Git-коммита финализированного пр
 Это отдельный SHA от коммита ядра A03. Сверить публикацию отчёта и изменений
 через платформу. Одного финального текста модели недостаточно.
 
-## Ограничение чтения B03
+## Повтор COORD-07 с A03-FIX и B04
 
-backend/workspace.py сейчас возвращает read_file только первые 4000 байт
-и data.truncated=true для более длинного файла. Воспроизведение без модели:
-создать разрешённый публичный файл длиной 4001 байт и вызвать read_file
-через B03 ToolPort. Успешный ToolResult содержит лишь префикс. A03 помечает
-его неполным и блокирует write_file, run_command и завершение до полного
-повторного чтения. Это исключает перезапись кода на основе префикса.
+Повтор выполняет координатор на подготовленном стенде COORD-07. Устанавливать
+Docker на компьютер A не требуется. В отдельном интеграционном checkout
+получить актуальные refs, объединить итоговый A03-FIX из существующего PR #24
+и B04 из PR #27 (проверенная база cebcdcac0374d7ada4aa9cb6f193b1d4f84580e4).
+Не включать B05 и готовый кандидат. Зафиксировать merge SHA/tree и чистый status.
+Пересобрать trusted worker image из этого снимка с существующими frozen
+lockfiles, чтобы /srv/platform содержал новый runtime, а не образ COORD-07.
+Существующие DB-пароли/тома и приватное состояние сохранить; не делать down -v.
+Передать credentials в tmpfs штатным локальным способом оператора. Не менять
+ExecutionPolicy, TLS, sandbox mounts, gate или expected answers.
 
-Для длинных исходников/схем B должен обеспечить полное ограниченное чтение
-в пределах AGENT_MAX_TOOL_RESULT_BYTES и AGENT_MAX_CONTEXT_BYTES. Если
-понадобится пагинация, изменение контракта согласует координатор. A не
-обходит ToolPort. При отказе сохранить безопасный error code, последний
-успешный шаг, имена инструментов и размеры, без секретов и grader answers.
+В свежей задаче использовать зарегистрированный неизменённый baseline и
+прежнее публичное описание dev-analytics-001. Запустить тот же штатный worker
+--real --once, не fixture. GIGACHAT_MAX_TOKENS=4096, модель/CA из COORD-07.
+max_calls=30, timeout_s=1200, max_repairs=2 сохраняются. Probe повторять десятки
+раз не требуется. Синхронный ToolPort остаётся под timeout/cancellation B.
+
+Ожидаемая хронология до gate: ROUTED analyst; initial PLAN; успешное полное
+чтение README.md, schemas/advertising.json, src/analyze.py, tests/test_analysis.py;
+bounded sample data/smoke.json; implementation PLAN; модельный write_file;
+успешные analyze и unittest с cwd="." и exit_code=0 после последней правки;
+полное чтение reports/metrics.json и reports/report.md; GATE. После source edit
+оба command proof аннулируются. При отрицательном gate требуется повторная
+верификация. Неуспешная одинаковая команда не повторяется бесконечно.
+
+### Формат B04
+
+read_file({path, offset?, limit?}): offset/limit — целые UTF-8 bytes, offset>=0,
+limit=1..7000. Legacy {path} принимается. Ответ ToolResult.data содержит
+offset, next_offset (целое либо null), total_bytes, truncated. A запрашивает
+<=4096 для полных документов/кода, <=1024 для dataset samples и проверяет
+точное совпадение next_offset с offset+числом полученных UTF-8 байт. Пропуск,
+перекрытие, неверные метаданные и усечённый конверт не дают full-read proof.
+Один исходник/документ ограничен 32768 байтами. Суммарные dataset samples
+ограничены 8192 байтами, не накапливается весь 135535-byte input. Runtime
+помечает input sample как complete_file=false; это не снимает защиту кода.
+
+run_command({argv,cwd,timeout_s}): cwd строго ".". Поддерживаются существующие
+public analyzer/unittest argv B04 с python/python3 и разрешёнными -I/-B.
+ToolResult.ok=true должен сопровождаться exit_code=0. Новых команд, прав,
+зависимостей или общих dataclass-контрактов A не добавляет. Формат сверён
+с реализацией B04, явное подтверждение B запрошено в PR #24.
+
+При отказе сохранить безопасные tool args/error/exit_code и unverified diff
+до удаления workspace. Не передавать модели приватные grader detail или
+эталонные значения. Все доказательства приёмки из раздела выше остаются
+обязательными. Без положительного реального receipt/commit/publishing
+успех продукта не заявляется, PR остаётся Draft.

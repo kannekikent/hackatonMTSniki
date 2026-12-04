@@ -6,7 +6,7 @@ from unittest.mock import patch
 from contracts.types import Check, EventKind, GateReceipt, Role, ToolCall, ToolResult
 from agent_core.entrypoint import run_agent
 from agent_core.provider import ModelGateway
-from agent_core.runtime.runner import AgentRuntime
+from agent_core.tests.runtime_support import CoreRuntime as AgentRuntime
 from agent_core.runtime.tools import validate_call
 from agent_core.runtime.budget import AgentError
 from agent_core.tests.runtime_support import Clock, Gate, PLAN, SECRET, Tools, context, response, settings
@@ -277,7 +277,7 @@ class RuntimeTests(unittest.TestCase):
         events = []
         with patch("agent_core.entrypoint.GatewaySettings.from_env", return_value=settings()), patch(
             "agent_core.entrypoint.ModelGateway", return_value=gateway
-        ), patch.object(gateway, "_sdk_request", side_effect=[response(PLAN), response("report")]), patch.object(
+        ), patch("agent_core.entrypoint.AgentRuntime", AgentRuntime), patch.object(gateway, "_sdk_request", side_effect=[response(PLAN), response("report")]), patch.object(
             gateway, "close"
         ) as close:
             outcome = run_agent(context(), Tools(), events.append, Gate())

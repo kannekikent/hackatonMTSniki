@@ -9,7 +9,7 @@ from agent_core.agents.profiles import project_profile, routing_instructions, va
 from agent_core.provider import ModelGateway
 from agent_core.runtime.budget import AgentError
 from agent_core.runtime.feedback import repair_feedback
-from agent_core.runtime.runner import AgentRuntime
+from agent_core.tests.runtime_support import CoreRuntime as AgentRuntime
 from agent_core.tests.runtime_support import context, settings, response, Tools, Gate
 
 

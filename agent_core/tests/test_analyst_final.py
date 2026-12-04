@@ -7,7 +7,7 @@ from unittest.mock import patch
 from contracts.types import ToolCall, ToolResult
 from agent_core.agents.analyst.probe import ProtocolGateway, PublicProbeTools, run_probe
 from agent_core.provider import ModelGateway, GatewaySettings
-from agent_core.runtime.runner import AgentRuntime
+from agent_core.tests.runtime_support import CoreRuntime as AgentRuntime
 from agent_core.tests.runtime_support import PLAN, Tools, Gate, context, response, settings
 
 
