@@ -20,7 +20,8 @@ ARTIFACTS = ['artifacts/model.json', 'artifacts/feature_manifest.json', 'artifac
              'reports/metrics.json', 'reports/report.md']
 
 
-def materialize(destination, evaluation_dir, dataset=None, *, seed=20261201, impressions=30000):
+def materialize(destination, evaluation_dir, dataset=None, *, seed=20261201, impressions=30000,
+                challenge_seed=20261205, allow_fixture_evidence=False):
     destination, evaluation = _new_external(destination), _new_external(evaluation_dir)
     if destination == evaluation or destination in evaluation.parents or evaluation in destination.parents:
         raise ValueError('overlapping roots')
@@ -50,6 +51,26 @@ def materialize(destination, evaluation_dir, dataset=None, *, seed=20261201, imp
                 seed=data['seed'], impressions=len(data['tables']['impressions']),
                 train_argv=['python', '-I', '-B', 'src/train.py', '--data-dir', '/inputs', '--output-dir', '/outputs/artifacts', '--report-dir', '/outputs/reports'],
                 predict_argv=['python', '-I', '-B', 'src/predict.py', '--model', '/model/model.json', '--features', '/inputs/test_features.csv', '--output', '/outputs/predictions.csv'])
+    from benchmark.ml_protocol import CASE_ORDER, QUALITY, TASK_ID, PROJECT_ID, bundle_hash
+    from data_platform.ml_cases import cases
+    controls = cases(data, challenge_seed)
+    case_specs = {}
+    for key in CASE_ORDER:
+        entries = {}
+        for name, content in controls[key].items():
+            relative = f'inputs/{key}/{name}'; target = evaluation/relative
+            target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(content)
+            entries[name] = dict(path=relative, sha256=sha256(content))
+        n = len(data['tables']['impressions']) if key != 'variant' else 6000
+        case_specs[key] = dict(files=entries, input_sha256=bundle_hash(controls[key]),
+                               quality_gate=key in ('primary','repeat','variant') and n>=QUALITY['min_impressions'])
+    policy = dict(version='c05-ml-v1', task_id=TASK_ID, project_id=PROJECT_ID,
+                  base_commit=base, baseline=info['baseline'], allowed_paths=ALLOWED,
+                  source_sha256=info['source_sha256'], challenge_seed=challenge_seed,
+                  quality=QUALITY, case_order=list(CASE_ORDER), cases=case_specs,
+                  train_argv=info['train_argv'], predict_argv=info['predict_argv'],
+                  allow_fixture_evidence=bool(allow_fixture_evidence))
+    (evaluation/'policy.json').write_bytes(encode(policy))
     (evaluation/'materialization.json').write_bytes(encode(info))
     return info
 
@@ -59,6 +80,7 @@ def main():
     p.add_argument('--destination', type=Path, required=True); p.add_argument('--evaluation-dir', type=Path, required=True)
     p.add_argument('--dataset', type=Path); p.add_argument('--seed', type=int, default=20261201)
     p.add_argument('--impressions', type=int, default=30000)
+    p.add_argument('--challenge-seed', type=int, default=20261205)
     args = p.parse_args(); print(json.dumps(materialize(**vars(args)), sort_keys=True))
 
 

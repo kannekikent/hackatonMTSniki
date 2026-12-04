@@ -1,6 +1,6 @@
 {
   "spec_version": "1.0",
-  "status": "analytics_etl_runnable",
+  "status": "three_dev_roles_runnable",
   "public_phase": "dev",
   "private_phase": "final",
   "private_storage": "external_to_repository_and_agent_workspace",
@@ -11,13 +11,14 @@
   "final_reuse_after_tuning": false,
   "grader": {
     "module": "benchmark.grader",
-    "implementation_stage": "C02 analytics; C03 ETL; C04 ML/final",
+    "implementation_stage": "C02 analytics; C03 ETL; C05 ML; final suite planned",
     "signature": "grade(task_id: str, candidate_dir: Path, evaluation_dir: Path) -> dict",
     "empty_checks_pass": false,
     "executes_candidate_on_host": false,
     "supported_tasks": [
       "dev-analytics-001",
-      "dev-etl-001"
+      "dev-etl-001",
+      "dev-ml-001"
     ],
     "requires_trusted_execution_evidence": true
   },
