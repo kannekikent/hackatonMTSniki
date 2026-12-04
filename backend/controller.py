@@ -3,6 +3,7 @@
 from dataclasses import asdict, replace
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import selectors
@@ -18,6 +19,39 @@ from gate import AnalyticsGate, prepare_publication
 from sandbox import SandboxError, kill_process
 from worker import LostLease, append_event
 from workspace import PROJECT_ID, ROOT, WorkspaceTools, clone_candidate
+
+
+# Only stable runtime codes are stored. Model-authored text is never persisted as an error.
+RUNTIME_ERRORS = frozenset({
+    "access_denied", "agent_failed", "ambiguous_task", "api_error", "authentication_failed",
+    "context_limit_exceeded", "gate_failed", "gate_unavailable", "incomplete_file_content",
+    "invalid_model_response", "invalid_plan", "invalid_provider_configuration", "invalid_tool_arguments",
+    "invalid_tool_result", "max_calls_exceeded", "missing_provider_configuration",
+    "model_output_limit_exceeded", "model_refused_or_truncated", "provider_error",
+    "rate_limited", "report_write_failed", "timeout", "tool_failed", "tool_result_limit_exceeded",
+    "transport_or_tls_error", "unsupported_project", "unsupported_task",
+})
+
+
+def runtime_error(value):
+    return value if isinstance(value, str) and value in RUNTIME_ERRORS else "agent_failed"
+
+
+def usage_fields(data):
+    safe = {}
+    if type(data.get("attempt")) is int and 1 <= data["attempt"] <= 1000:
+        safe["attempt"] = data["attempt"]
+    if type(data.get("ok")) is bool:
+        safe["ok"] = data["ok"]
+    seconds = data.get("seconds")
+    if type(seconds) in (float, int) and 0 <= seconds <= 1200 and math.isfinite(seconds):
+        safe["seconds"] = seconds
+    for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+        value = data.get(key)
+        safe[key] = value if type(value) is int and 0 <= value <= 10_000_000 else None
+    if data.get("error") is not None:
+        safe["error"] = runtime_error(data["error"])
+    return safe
 
 
 class RunInterrupted(Exception):
@@ -106,6 +140,10 @@ def agent_event(queue, job, message):
                 safe["ok"] = data["ok"]
         elif kind == EventKind.GATE and type(data.get("passed")) is bool:
             safe["passed"] = data["passed"]
+        elif kind == EventKind.MODEL_USAGE:
+            safe = usage_fields(data)
+        elif kind == EventKind.ERROR:
+            safe["error"] = runtime_error(message.get("message"))
         append_event(queue.db, job.run_id, kind.value, kind.value.replace("_", " ").capitalize() + ".", safe)
 
 
@@ -121,11 +159,12 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard) -> AgentOu
             action = message["action"]
             if action == "outcome":
                 result = message["result"]
-                # Validate the outcome and discard unsigned metrics or model-supplied error text.
+                # The outcome carries only a vetted error code. Usage comes from sanitized events.
                 if type(result["succeeded"]) is not bool:
                     raise ValueError("invalid_agent_result")
                 return AgentOutcome(result["succeeded"], Role(result["role"]) if result["role"] else None,
-                                    result["receipt_id"], result["report_path"], error=None)
+                                    result["receipt_id"], result["report_path"],
+                                    error=None if result["succeeded"] else runtime_error(result.get("error")))
             if action == "tool":
                 result = asdict(tools.call(ToolCall(**message["request"])))
             elif action == "cancelled":
@@ -219,7 +258,7 @@ def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int)
         context = replace(job.context(), timeout_s=timeout)
         outcome = invoke_agent(executable, context, tools, gate, queue, job, guard)
         if not outcome.succeeded:
-            raise RunInterrupted("agent_failed")
+            raise RunInterrupted(runtime_error(outcome.error))
         receipt, commit, files = prepare_publication(gate, checkout, job.base_commit_sha, outcome, guard)
         publish(queue, job, receipt, commit, files, guard)
         published = True

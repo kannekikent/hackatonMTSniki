@@ -15,6 +15,7 @@ from benchmark.safe_io import read_bytes, snapshot
 from contracts.types import ToolCall, ToolResult
 from data_platform.fixture import FIXTURE
 from data_platform.materialize import materialize
+from file_read import MAX_CHUNK, protected_path, read_chunk
 from sandbox import DockerSandbox, SandboxError, capture, noop
 
 
@@ -106,6 +107,7 @@ def allowed(path: str, roots: tuple[str, ...]) -> bool:
     except ValueError:
         return False
     return (any(path.startswith(root) for root in roots)
+            and not protected_path(path)
             and not any(part.lower() == "tests" or part.lower().startswith("test_")
                         for part in parts))
 
@@ -196,6 +198,8 @@ class WorkspaceTools:
             return ToolResult(False, message)
 
     def _call(self, name, args):
+        if not isinstance(args, dict):
+            raise ValueError("invalid_arguments")
         if name == "search_docs" and args.keys() == {"query"}:
             query = args["query"]
             if not isinstance(query, str) or not 1 <= len(query.strip()) <= 512:
@@ -212,13 +216,11 @@ class WorkspaceTools:
         if name == "list_files" and args.keys() == {"path"}:
             path = relative(args["path"], root_allowed=True)
             files = sorted(snapshot(self.path)["files"])
-            hits = [file for file in files if path == "." or file == path or file.startswith(path + "/")]
+            hits = [file for file in files if not protected_path(file)
+                    and (path == "." or file == path or file.startswith(path + "/"))]
             return ToolResult(True, "\n".join(hits)[:4096])
-        if name == "read_file" and args.keys() == {"path"}:
-            path = relative(args["path"])
-            raw = read_bytes(self.path, path, 128 * 1024 * 1024)
-            return ToolResult(True, raw[:4000].decode("utf-8", errors="replace"),
-                              {"truncated": len(raw) > 4000})
+        if name == "read_file" and "path" in args and args.keys() <= {"path", "offset", "limit"}:
+            return read_chunk(self.path, relative(args["path"]), args.get("offset", 0), args.get("limit", MAX_CHUNK))
         if name == "write_file" and args.keys() == {"path", "content"}:
             if not isinstance(args["content"], str):
                 raise ValueError("invalid_content")

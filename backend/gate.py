@@ -9,6 +9,7 @@ from tempfile import mkdtemp
 from uuid import uuid4
 
 from benchmark.execution import collect_execution, stage_inputs
+from benchmark.reference import validate_metrics, validate_report
 from benchmark.safe_io import read_bytes, read_json, snapshot
 from benchmark.specs import validate_grade_result
 from contracts.types import Check, GateReceipt, Role, ready_preconditions
@@ -18,6 +19,33 @@ from workspace import REPORTS, ROOT, allowed, git
 
 
 CASES = ("primary", "variant", "empty")
+
+# Only these public diagnostics cross into the model. The grader's details,
+# private case names, expected values and policy are kept by the controller.
+PUBLIC_HINTS = {
+    "source_changed": "Update the Python source under the public allowed paths.",
+    "artifacts": "Generate the required public artifacts before checking.",
+    "metrics_schema": "Validate field names, types and aggregation against the public schema.",
+    "report": "Use the report sections and reproduction command in the public README.",
+    "execution": "Check the public CLI and rerun the analyzer with public inputs.",
+    "trusted_verification": "Review the public requirements and rerun the candidate.",
+}
+GRADE_HINTS = {
+    "source_change": "source_changed",
+    "artifacts": "metrics_schema",
+    "reference_metrics": "metrics_schema",
+    "report_sections": "report",
+}
+
+
+class CandidateError(ValueError):
+    def __init__(self, category):
+        self.category = category
+
+
+def rejected(receipt_id, digest, category):
+    return GateReceipt(receipt_id, digest, (Check(category, False, PUBLIC_HINTS[category]),))
+
 
 
 @dataclass(frozen=True)
@@ -35,11 +63,13 @@ def changed_paths(current, baseline, roots):
         if (current["files"].get(path), current["modes"].get(path)) !=
         (baseline["files"].get(path), baseline["modes"].get(path))
     ))
-    if (any(not allowed(path, roots) for path in changes)
-            or not any(path.startswith("src/") and path.endswith(".py")
-                       and path in current["files"] for path in changes)
-            or not set(REPORTS) <= current["files"].keys()):
+    if any(not allowed(path, roots) for path in changes):
         raise ValueError("candidate_policy")
+    if not any(path.startswith("src/") and path.endswith(".py")
+               and path in current["files"] for path in changes):
+        raise CandidateError("source_changed")
+    if not set(REPORTS) <= current["files"].keys():
+        raise CandidateError("artifacts")
     return changes
 
 
@@ -75,6 +105,14 @@ class AnalyticsGate:
                 raise ValueError("fixture_policy")
             digest = candidate_digest(self.candidate)
             changed = changed_paths(snapshot(self.candidate), policy["baseline"], self.roots)
+            try:
+                validate_metrics(read_json(self.candidate, REPORTS[0], 256 * 1024))
+            except (ValueError, KeyError, TypeError, OSError) as error:
+                raise CandidateError("metrics_schema") from error
+            try:
+                validate_report(read_bytes(self.candidate, REPORTS[1], 1024 * 1024))
+            except (ValueError, OSError) as error:
+                raise CandidateError("report") from error
             attempt = Path(mkdtemp(prefix="gate-", dir=self.area))
             frozen, private, inputs = attempt / "frozen", attempt / "private", attempt / "inputs"
             shutil.copytree(self.candidate, frozen)
@@ -91,10 +129,13 @@ class AnalyticsGate:
                         "--input", f"/inputs/{case}.json", "--output-dir", f"/outputs/{case}")
                 if list(argv) != policy["cases"][case]["argv"]:
                     raise ValueError("unsafe_case_command")
-                executed = self.sandbox.execute(frozen, argv, case=case, source=Path(sources[case]),
-                                                guard=self.guard)
+                try:
+                    executed = self.sandbox.execute(frozen, argv, case=case, source=Path(sources[case]),
+                                                    guard=self.guard)
+                except SandboxError as error:
+                    raise CandidateError("execution") from error
                 if executed.exit_code != 0:
-                    raise ValueError("candidate_nonzero_exit")
+                    raise CandidateError("execution")
                 for name, content in executed.files.items():
                     (output / name).write_bytes(content)
                 results[case] = {"exit_code": executed.exit_code, "output_dir": output}
@@ -107,18 +148,26 @@ class AnalyticsGate:
                 cwd=ROOT, env={"PATH": "/usr/bin:/bin", "PYTHONUTF8": "1"},
                 timeout=60, guard=self.guard,
             )
-            if code != 0:
+            if code not in {0, 1}:
                 raise ValueError("grader_failed")
             grade = json.loads(raw)
+            validate_grade_result(grade)
+            if code == 1 and not grade["passed"]:
+                failed = next(check["name"] for check in grade["checks"] if not check["passed"])
+                return rejected(receipt_id, digest, GRADE_HINTS.get(failed, "trusted_verification"))
+            if code != 0:
+                raise ValueError("grader_inconsistent")
             validate_evidence(grade, execution, frozen)
             if candidate_digest(frozen) != digest or candidate_digest(self.candidate) != digest:
                 raise ValueError("candidate_changed")
-            receipt = GateReceipt(receipt_id, digest, tuple(Check(**check) for check in grade["checks"]),
-                                  grade["metrics"])
+            receipt = GateReceipt(receipt_id, digest, (Check("trusted_verification", True),),
+                                  {"execution_verified": 1, "fixture_mode": 0})
             self.latest = VerifiedCandidate(receipt, frozen, changed, grade, execution)
             return receipt
+        except CandidateError as error:
+            return rejected(receipt_id, digest, error.category)
         except (ValueError, KeyError, TypeError, OSError, SandboxError):
-            return GateReceipt(receipt_id, digest, (Check("trusted_verification", False),))
+            return rejected(receipt_id, digest, "trusted_verification")
 
 
 def prepare_publication(gate, checkout, base, outcome, guard):
