@@ -14,6 +14,10 @@ support for arbitrary compatible input paths and output directories. Keep
 dependencies to the preinstalled Python 3.11 standard library. Read existing
 public tests, execute them through run_command, and inspect errors before
 repairing the code. Execute Python only through the supplied sandbox tools.
+Generate one complete file per write_file call. Keep code concise enough for
+the configured output budget; never submit a partial program. If a tool marks
+output truncated, it is only a prefix, not the full file. Obtain a complete
+read before editing or executing; if unavailable, stop and report the limit.
 Use argv arrays, never host execution. A suggested sandbox invocation is
 python -I -B src/analyze.py --input data/smoke.json --output-dir reports.
 

@@ -207,7 +207,8 @@ class RuntimeTests(unittest.TestCase):
         outcome, _, _, _, sdk = self.execute([
             response(PLAN), response(name="read_file", args={"path": "src/a.py"}), response("done"),
         ], tools=tools, config=settings(max_tool_result_bytes=256))
-        self.assertTrue(outcome.succeeded)
+        self.assertFalse(outcome.succeeded)
+        self.assertEqual(outcome.error, "incomplete_file_content")
         content = sdk.call_args.args[0]["messages"][-1]["content"]
         self.assertLessEqual(len(content.encode()), 256)
         self.assertTrue(json.loads(content)["truncated"])
