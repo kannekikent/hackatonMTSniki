@@ -57,6 +57,7 @@ class GatewaySettings:
                 max_retries=int(os.environ.get("GIGACHAT_MAX_RETRIES", "2")),
                 max_context_bytes=int(os.environ.get("AGENT_MAX_CONTEXT_BYTES", "65536")),
                 max_tool_result_bytes=int(os.environ.get("AGENT_MAX_TOOL_RESULT_BYTES", "8192")),
+                max_tokens=int(os.environ.get("GIGACHAT_MAX_TOKENS", "1024")),
             )
         except (TypeError, ValueError):
             raise AgentError("invalid_provider_configuration") from None

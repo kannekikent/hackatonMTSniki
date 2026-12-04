@@ -12,6 +12,8 @@ from agent_core.provider import ModelGateway
 from agent_core.spikes.gigachat_smoke import parse_json_object, SpikeError
 from .budget import AgentError, RunBudget
 from .tools import FUNCTIONS, validate_call
+from .feedback import repair_feedback
+from agent_core.agents.profiles import project_profile, routing_instructions, validate_route
 
 
 REPORT_PATH = "reports/report.md"
@@ -43,6 +45,7 @@ class AgentRuntime:
                 options["sleeper"] = self.sleeper
             budget = RunBudget(context.max_calls, context.timeout_s, **options)
             budget.check(tools.cancelled)
+            profile = project_profile(context.task.project_id)
             if type(context.max_repairs) is not int or context.max_repairs < 0:
                 raise AgentError("invalid_repair_budget")
             max_repairs = min(context.max_repairs, 2)
@@ -64,10 +67,11 @@ class AgentRuntime:
                                "timeout_s": context.timeout_s, "max_repairs": max_repairs},
                 }, ensure_ascii=False)},
             ]
+            messages[0]["content"] += "\n" + routing_instructions(profile)
             plan = self._complete(messages, [], None, budget, safe_emit, tools).text
             try:
                 parsed = parse_json_object(plan, "invalid_plan")
-                role = Role(parsed["role"])
+                role = validate_route(profile, parsed)
                 steps = parsed["steps"]
                 if (not isinstance(steps, list) or not 1 <= len(steps) <= 20
                         or any(not isinstance(step, str) or not step.strip() or len(step) > 1024
@@ -75,7 +79,9 @@ class AgentRuntime:
                     raise ValueError
             except (SpikeError, KeyError, ValueError, TypeError):
                 raise AgentError("invalid_plan") from None
-            safe_emit(Event(EventKind.ROUTED, "Generic role selected", {"role": role.value}))
+            safe_emit(Event(EventKind.ROUTED, "Role selected", {"role": role.value}))
+            if not profile.implemented:
+                raise AgentError("role_not_implemented")
             safe_emit(Event(EventKind.PLAN, "Plan accepted", {"steps": steps}))
             messages.extend([
                 {"role": "assistant", "content": plan},
@@ -84,6 +90,10 @@ class AgentRuntime:
                  "return your final report as plain text. The runtime will write it to "
                  "reports/report.md and request independent validation."},
             ])
+            messages[0]["content"] = (
+                "Execute the accepted plan within task constraints and trusted tool boundaries.\n"
+                + profile.instructions
+            )
             while True:
                 reply = self._complete(messages, FUNCTIONS, role, budget, safe_emit, tools)
                 if reply.call is not None:
@@ -122,7 +132,8 @@ class AgentRuntime:
                     {"role": "user", "content":
                      "Trusted validation failed. Inspect your own candidate artifacts and "
                      "repair them using tools, then return the final report again. "
-                     "Hidden checks and expected answers are unavailable."},
+                     "Hidden checks and expected answers are unavailable.\n"
+                     + json.dumps(repair_feedback(receipt))},
                 ])
         except Exception as exc:
             code = str(exc) if isinstance(exc, AgentError) else "runtime_error"

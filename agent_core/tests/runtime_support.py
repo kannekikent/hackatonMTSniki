@@ -17,7 +17,7 @@ def settings(**changes):
 
 
 def context(**changes):
-    task = Task("task", "Synthetic task", "Prepare a small candidate", "project",
+    task = Task("task", "Synthetic task", "Prepare a small candidate", "ads-analytics",
                 ("src/", "reports/"), ("Trusted checks pass",))
     return replace(RunContext("run", task, "base", max_calls=10, timeout_s=5, max_repairs=0), **changes)
 
