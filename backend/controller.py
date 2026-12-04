@@ -15,6 +15,7 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from contracts.types import AgentOutcome, EventKind, Role, Status, ToolCall
+from failure_diagnostics import FailureDiagnostics, LOG as DIAGNOSTICS_LOG, maintain
 from gate import AnalyticsGate, prepare_publication
 from sandbox import SandboxError, kill_process
 from worker import LostLease, append_event
@@ -147,7 +148,7 @@ def agent_event(queue, job, message):
         append_event(queue.db, job.run_id, kind.value, kind.value.replace("_", " ").capitalize() + ".", safe)
 
 
-def invoke_agent(executable, context, tools, gate, queue, job, guard) -> AgentOutcome:
+def invoke_agent(executable, context, tools, gate, queue, job, guard, *, diagnostics=None) -> AgentOutcome:
     child = subprocess.Popen(
         [str(executable), "-B", "-m", "agent_process"], cwd=ROOT, env=agent_env(),
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -166,7 +167,11 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard) -> AgentOu
                                     result["receipt_id"], result["report_path"],
                                     error=None if result["succeeded"] else runtime_error(result.get("error")))
             if action == "tool":
-                result = asdict(tools.call(ToolCall(**message["request"])))
+                request = ToolCall(**message["request"])
+                tool_result = tools.call(request)
+                if diagnostics is not None:
+                    diagnostics.tool(request, tool_result)
+                result = asdict(tool_result)
             elif action == "cancelled":
                 result = {"cancelled": tools.cancelled()}
             elif action == "emit":
@@ -176,6 +181,8 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard) -> AgentOu
                 if not queue.advance(job, Status.VALIDATING):
                     raise RunInterrupted("cancel_requested")
                 receipt = gate.check()
+                if diagnostics is not None:
+                    diagnostics.gate(receipt)
                 guard()
                 if not receipt.passed:
                     if not queue.advance(job, Status.RUNNING):
@@ -237,11 +244,14 @@ def publish(queue, job, receipt, commit, files, guard):
 
 
 def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int):
+    maintain(state)
     queue.recover()
     job = queue.claim(PROJECT_ID)
     if job is None:
         return False
     area, published = None, False
+    checkout = candidate = None
+    diagnostics = FailureDiagnostics()
     guard = RunGuard(queue, job, stop, timeout)
     try:
         row = queue.db.execute("""
@@ -256,7 +266,8 @@ def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int)
         tools = WorkspaceTools(candidate, job.task.allowed_paths, sandbox, guard)
         gate = AnalyticsGate(candidate, evaluation, area, job.task.allowed_paths, sandbox, guard)
         context = replace(job.context(), timeout_s=timeout)
-        outcome = invoke_agent(executable, context, tools, gate, queue, job, guard)
+        outcome = invoke_agent(executable, context, tools, gate, queue, job, guard,
+                               diagnostics=diagnostics)
         if not outcome.succeeded:
             raise RunInterrupted(runtime_error(outcome.error))
         receipt, commit, files = prepare_publication(gate, checkout, job.base_commit_sha, outcome, guard)
@@ -267,7 +278,12 @@ def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int)
     except (RunInterrupted, ValueError, OSError, SandboxError, KeyError, TypeError) as error:
         code = str(error) if isinstance(error, RunInterrupted) else "controller_failed"
         try:
-            queue.finish_failure(job, code)
+            if queue.finish_failure(job, code) == Status.FAILED:
+                try:
+                    diagnostics.save(state, job.task.task_id, job.run_id, code,
+                                     checkout=checkout, candidate=candidate)
+                except (OSError, ValueError):
+                    DIAGNOSTICS_LOG.warning("Could not save private failure diagnostics.")
         except LostLease:
             pass
     finally:

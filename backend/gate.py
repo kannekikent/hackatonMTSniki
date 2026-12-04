@@ -24,7 +24,7 @@ CASES = ("primary", "variant", "empty")
 # private case names, expected values and policy are kept by the controller.
 PUBLIC_HINTS = {
     "source_changed": "Update the Python source under the public allowed paths.",
-    "artifacts": "Generate the required public artifacts before checking.",
+    "artifacts": "Generate both reports/metrics.json and reports/report.md with the public analyzer CLI before checking.",
     "metrics_schema": "Validate field names, types and aggregation against the public schema.",
     "report": "Use the report sections and reproduction command in the public README.",
     "execution": "Check the public CLI and rerun the analyzer with public inputs.",
