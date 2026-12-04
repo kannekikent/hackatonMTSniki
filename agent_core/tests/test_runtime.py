@@ -222,7 +222,7 @@ class RuntimeTests(unittest.TestCase):
     def test_no_secret_in_events_report_or_tool_feedback(self):
         tools = Tools()
         tools.result = ToolResult(True, SECRET)
-        plan = json.dumps({"role": "analyst", "steps": [SECRET]})
+        plan = json.dumps({"role": "analyst", "supported": True, "reason_category": "within_scope", "steps": [SECRET]})
         outcome, tools, _, events, sdk = self.execute([
             response(plan), response(name="read_file", args={"path": "src/a.py"}), response(SECRET),
         ], tools=tools)
@@ -246,12 +246,13 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(gate.calls, 0)
 
     def test_invalid_plan_and_invalid_port_result(self):
-        for plan in ("claim success", '{"role":"admin","steps":["x"]}',
-                     '{"role":"analyst","steps":[]}'):
+        for plan, code in (("claim success", "routing_invalid_json"),
+                           ('{"role":"admin","supported":true,"reason_category":"within_scope","steps":["x"]}', "routing_invalid_role"),
+                           ('{"role":"analyst","supported":true,"reason_category":"within_scope","steps":[]}', "routing_invalid_steps")):
             with self.subTest(plan=plan):
-                outcome, tools, gate, _, _ = self.execute([response(plan)])
+                outcome, tools, gate, _, _ = self.execute([response(plan), response(plan)])
                 self.assertFalse(outcome.succeeded)
-                self.assertEqual(outcome.error, "invalid_plan")
+                self.assertEqual(outcome.error, code)
                 self.assertEqual(tools.calls, [])
         tools = Tools()
         tools.result = "untrusted result"

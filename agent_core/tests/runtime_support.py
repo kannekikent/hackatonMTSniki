@@ -20,7 +20,7 @@ class CoreRuntime(AgentRuntime):
 
 
 SECRET = "offline-credential-secret"
-PLAN = '{"role":"analyst","steps":["Inspect files","Prepare candidate","Report"]}'
+PLAN = '{"role":"analyst","supported":true,"reason_category":"within_scope","steps":["Inspect files","Prepare candidate","Report"]}'
 
 
 def settings(**changes):

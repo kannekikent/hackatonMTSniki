@@ -86,12 +86,16 @@ class ModelGateway:
                          access_token=token.access_token)
 
     def complete(self, messages: list[dict], functions: list[dict], *,
-                 role: Role | None, budget: RunBudget, emit, cancelled) -> ModelReply:
+                 role: Role | None, budget: RunBudget, emit, cancelled, function_name=None) -> ModelReply:
         payload = {"model": self.settings.model_for(role), "messages": messages,
                    "temperature": 0, "max_tokens": self.settings.max_tokens}
         if functions:
-            payload.update(functions=functions, function_call="auto")
+            if function_name is not None and function_name not in {f["name"] for f in functions}:
+                raise AgentError("invalid_model_request")
+            payload.update(functions=functions, function_call={"name": function_name} if function_name else "auto")
         else:
+            if function_name is not None:
+                raise AgentError("invalid_model_request")
             payload["function_call"] = "none"
         try:
             payload = self.sanitize(payload)
@@ -106,6 +110,7 @@ class ModelGateway:
                 pass
             response = None
             error = None
+            http_status = None
             started = budget.clock()
             try:
                 remaining = budget.reserve(cancelled)
@@ -117,6 +122,7 @@ class ModelGateway:
                                              budget, cancelled)
             except ResponseError as exc:
                 status = exc.status_code
+                http_status = status if type(status) is int and 100 <= status <= 599 else None
                 code = {401: "authentication_failed", 403: "access_denied",
                         429: "rate_limited"}.get(status, "api_error")
                 error = AgentError(code)
@@ -141,6 +147,7 @@ class ModelGateway:
                 emit(Event(EventKind.MODEL_USAGE, "Model attempt completed", {
                     "attempt": budget.attempts, "model": self.clean(payload["model"]),
                     "ok": error is None, "error": str(error) if error else None,
+                    "http_status": http_status,
                     "seconds": max(0.0, budget.clock() - started), **tokens,
                 }))
             except Exception:
