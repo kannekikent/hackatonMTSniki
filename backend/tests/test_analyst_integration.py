@@ -1,5 +1,6 @@
 from dataclasses import asdict
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -54,15 +55,36 @@ class ToolChunkTests(TestCase):
         (self.root / "public.txt").write_text("ok")
         (self.root / ".env").write_text("synthetic")
         (self.root / "link").symlink_to("public.txt")
+        (self.root / "directory-link").symlink_to(self.root, target_is_directory=True)
         (self.root / "grader.py").write_text("synthetic")
         for args in ({"offset": -1}, {"offset": 3}, {"offset": True}, {"offset": 1.5},
                      {"limit": 0}, {"limit": 7001}, {"limit": False}, {"limit": "10"},
                      {"length": 1}, {"path": "../public.txt"}, {"path": str(self.root / "public.txt")},
-                     {"path": ".env"}, {"path": "link"}, {"path": "grader.py"}):
+                     {"path": ".env"}, {"path": "link"}, {"path": "directory-link/public.txt"},
+                     {"path": "grader.py"}):
             with self.subTest(args=args):
                 self.assertFalse(self.read(**args).ok)
         (self.root / "public.txt").write_bytes(b"\xff")
         self.assertFalse(self.read().ok)
+
+    def test_hardlinked_file_is_rejected(self):
+        source = self.root / "public.txt"
+        source.write_text("synthetic", encoding="utf-8")
+        linked = self.root / "other.txt"
+        os.link(source, linked)
+        for path in (source, linked):
+            result = self.read(path=path.name, offset=0, limit=4)
+            self.assertFalse(result.ok)
+            self.assertEqual(result.data, {"error": "path_not_allowed"})
+
+    def test_small_page_cannot_stall_mid_character(self):
+        (self.root / "public.txt").write_text("🙂Ж", encoding="utf-8")
+        self.assertEqual(self.read(limit=1).data, {"error": "read_limit_splits_character"})
+        first = self.read(limit=4)
+        self.assertEqual(first.data, {"offset": 0, "total_bytes": 6, "next_offset": 4, "truncated": True})
+        final = self.read(offset=first.data["next_offset"], limit=4)
+        self.assertEqual(final.text, "Ж")
+        self.assertEqual(final.data, {"offset": 4, "total_bytes": 6, "next_offset": None, "truncated": False})
 
 
 class DiagnosticsTests(TestCase):

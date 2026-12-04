@@ -26,7 +26,7 @@ CASES = ("primary", "variant", "empty")
 # private case names, expected values and policy are kept by the controller.
 PUBLIC_HINTS = {
     "source_changed": "Update the Python source under the public allowed paths.",
-    "artifacts": "Generate the required public artifacts before checking.",
+    "artifacts": "Generate both reports/metrics.json and reports/report.md with the public analyzer CLI before checking.",
     "metrics_schema": "Validate field names, types and aggregation against the public schema.",
     "report": "Use the report sections and reproduction command in the public README.",
     "execution": "Check the public CLI and rerun the program with public inputs.",
@@ -48,8 +48,8 @@ class CandidateError(ValueError):
         self.category = category
 
 
-def rejected(receipt_id, digest, category):
-    return GateReceipt(receipt_id, digest, (Check(category, False, PUBLIC_HINTS[category]),))
+def rejected(receipt_id, digest, category, *, detail=None):
+    return GateReceipt(receipt_id, digest, (Check(category, False, detail or PUBLIC_HINTS[category]),))
 
 
 
@@ -243,7 +243,10 @@ class TrustedGate:
             self.latest = VerifiedCandidate(receipt, frozen, changed, grade, execution, policy_hash)
             return receipt
         except CandidateError as error:
-            return rejected(receipt_id, digest, error.category)
+            detail = None
+            if error.category == "artifacts" and self.flow.project_id == ETL:
+                detail = "Generate the required public ETL artifacts: " + ", ".join(self.flow.artifacts)
+            return rejected(receipt_id, digest, error.category, detail=detail)
         except (ValueError, KeyError, TypeError, OSError, SandboxError):
             return rejected(receipt_id, digest, "trusted_verification")
 

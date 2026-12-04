@@ -16,6 +16,7 @@ from data_platform.fixture import FIXTURE
 from file_read import MAX_CHUNK, protected_path, read_chunk
 from project_flow import ANALYTICS as PROJECT_ID, ANALYZE, ETL, FLOWS, REPORTS, etl_command
 from sandbox import DockerSandbox, SandboxError, capture, noop
+from tool_feedback import ToolRejected, command_result, rejection, sandbox_rejection
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -161,9 +162,14 @@ def clone_candidate(row, state: Path, run_id, guard=noop):
 
 
 def command_plan(argv, cwd, project_id=PROJECT_ID):
-    if (cwd != "." or not isinstance(argv, list) or not argv
-            or argv[0] not in {"python", "python3"} or any(not isinstance(value, str) for value in argv)):
-        raise ValueError("unsupported_command")
+    if not isinstance(cwd, str) or not isinstance(argv, list) or not argv or any(
+        not isinstance(value, str) or not value for value in argv
+    ):
+        raise ToolRejected("invalid_arguments")
+    if cwd != ".":
+        raise ToolRejected("unsupported_cwd")
+    if argv[0] not in {"python", "python3"}:
+        raise ToolRejected("unsupported_command")
     args = argv[1:]
     while args and args[0] in {"-I", "-B"}:
         args = args[1:]
@@ -174,7 +180,7 @@ def command_plan(argv, cwd, project_id=PROJECT_ID):
         return ("python", "-I", "-B", *command[:-1], "/outputs/tool"), "tool"
     if args in (PUBLIC_TESTS, PUBLIC_TESTS[:-1]):
         return ("python", "-B", *PUBLIC_TESTS), None
-    raise ValueError("unsupported_command")
+    raise ToolRejected("unsupported_command")
 
 
 class WorkspaceTools:
@@ -218,17 +224,23 @@ class WorkspaceTools:
         self.guard()
         try:
             return self._call(call.name, call.args)
-        except (ValueError, KeyError, TypeError, OSError, SandboxError) as error:
-            message = str(error) if isinstance(error, SandboxError) else "tool_request_rejected"
-            return ToolResult(False, message)
+        except ToolRejected as error:
+            details = {"expected_cwd": "."} if str(error) == "unsupported_cwd" else {}
+            return rejection(str(error), **details)
+        except FileNotFoundError:
+            return rejection("file_not_found")
+        except SandboxError as error:
+            return sandbox_rejection(error)
+        except (ValueError, KeyError, TypeError, OSError):
+            return rejection("tool_unavailable")
 
     def _call(self, name, args):
         if not isinstance(args, dict):
-            raise ValueError("invalid_arguments")
+            raise ToolRejected("invalid_arguments")
         if name == "search_docs" and args.keys() == {"query"}:
             query = args["query"]
             if not isinstance(query, str) or not 1 <= len(query.strip()) <= 512:
-                raise ValueError("invalid_query")
+                raise ToolRejected("invalid_arguments")
             allowed_docs = ("README.md", "schemas/advertising.json")
             words = re.findall(r"\w+", query.lower())
             matches = []
@@ -239,22 +251,31 @@ class WorkspaceTools:
                 matches.extend(f"{doc}:{line_no} {line}" for line_no, line in scored[:12] if line.strip())
             return ToolResult(True, "\n".join(matches)[:4096])
         if name == "list_files" and args.keys() == {"path"}:
-            path = relative(args["path"], root_allowed=True)
+            path = tool_path(args["path"], root_allowed=True)
             files = sorted(snapshot(self.path)["files"])
             hits = [file for file in files if not protected_path(file)
                     and (path == "." or file == path or file.startswith(path + "/"))]
             return ToolResult(True, "\n".join(hits)[:4096])
         if name == "read_file" and "path" in args and args.keys() <= {"path", "offset", "limit"}:
-            return read_chunk(self.path, relative(args["path"]), args.get("offset", 0), args.get("limit", MAX_CHUNK))
+            return read_chunk(self.path, tool_path(args["path"]), args.get("offset", 0), args.get("limit", MAX_CHUNK))
         if name == "write_file" and args.keys() == {"path", "content"}:
             if not isinstance(args["content"], str):
-                raise ValueError("invalid_content")
-            self.write(args["path"], args["content"].encode("utf-8"))
+                raise ToolRejected("invalid_arguments")
+            path = tool_path(args["path"])
+            if not allowed(path, self.roots):
+                raise ToolRejected("path_not_allowed")
+            try:
+                content = args["content"].encode("utf-8")
+            except UnicodeEncodeError:
+                raise ToolRejected("invalid_arguments") from None
+            if len(content) > MAX_FILE:
+                raise ToolRejected("invalid_arguments")
+            self.write(path, content)
             return ToolResult(True, "File written.")
         if name == "run_command" and args.keys() == {"argv", "cwd", "timeout_s"}:
             timeout = args["timeout_s"]
             if type(timeout) not in {int, float} or not 0 < timeout <= 1200:
-                raise ValueError("invalid_timeout")
+                raise ToolRejected("invalid_arguments")
             argv, case = command_plan(args["argv"], args["cwd"], self.project_id)
             if self.project_id == ETL and case == "tool":
                 result = self.sandbox.execute_etl(self.path, argv, case=case, deadline=min(45, timeout),
@@ -266,5 +287,18 @@ class WorkspaceTools:
                                               guard=self.guard)
                 for path, content in result.files.items():
                     self.write("reports/" + path, content)
-            return ToolResult(result.exit_code == 0, result.output[:4000], {"exit_code": result.exit_code})
-        raise ValueError("unknown_tool")
+            return command_result(result)
+        known = ("search_docs", "list_files", "read_file", "write_file", "run_command")
+        raise ToolRejected("invalid_arguments" if name in known else "unknown_tool")
+
+
+def tool_path(value, *, root_allowed=False):
+    if not isinstance(value, str):
+        raise ToolRejected("invalid_arguments")
+    try:
+        path = relative(value, root_allowed=root_allowed)
+    except ValueError:
+        raise ToolRejected("path_not_allowed") from None
+    if path != "." and protected_path(path):
+        raise ToolRejected("path_not_allowed")
+    return path

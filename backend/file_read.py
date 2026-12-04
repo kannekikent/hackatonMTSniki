@@ -6,6 +6,7 @@ import stat
 
 from benchmark.safe_io import MAX_DATA, root_fd
 from contracts.types import ToolResult
+from tool_feedback import ToolRejected
 
 
 MAX_CHUNK = 7000
@@ -18,9 +19,11 @@ def protected_path(path):
 
 
 def read_chunk(root, path, offset, limit):
-    if (protected_path(path) or type(offset) is not int or not 0 <= offset <= MAX_DATA
+    if protected_path(path) or any(part in {"", ".", ".."} for part in path.split("/")):
+        raise ToolRejected("path_not_allowed")
+    if (type(offset) is not int or not 0 <= offset <= MAX_DATA
             or type(limit) is not int or not 1 <= limit <= MAX_CHUNK):
-        raise ValueError("invalid_read")
+        raise ToolRejected("invalid_arguments")
     components = path.split("/")
     with root_fd(root) as root_handle:
         parent = os.dup(root_handle)
@@ -33,13 +36,15 @@ def read_chunk(root, path, offset, limit):
             try:
                 info = os.fstat(handle)
                 size = info.st_size
-                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not offset <= size <= MAX_DATA:
-                    raise ValueError("invalid_read")
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or size > MAX_DATA:
+                    raise ToolRejected("path_not_allowed")
+                if offset > size:
+                    raise ToolRejected("invalid_read_offset")
                 length = min(limit, size - offset)
                 raw = os.pread(handle, length, offset)
                 after = os.fstat(handle)
                 if len(raw) != length or (after.st_mtime_ns, after.st_size) != (info.st_mtime_ns, size):
-                    raise ValueError("read_changed")
+                    raise ToolRejected("read_changed")
             finally:
                 os.close(handle)
         finally:
@@ -47,7 +52,10 @@ def read_chunk(root, path, offset, limit):
 
     # A cut final code point is returned with the next page. An offset supplied
     # inside a character or invalid UTF-8 encountered within a page is rejected.
-    text, consumed = utf_8_decode(raw, "strict", offset + len(raw) == size)
+    try:
+        text, consumed = utf_8_decode(raw, "strict", offset + len(raw) == size)
+    except UnicodeDecodeError:
+        raise ToolRejected("invalid_utf8") from None
     if len(json.dumps(text, ensure_ascii=False).encode("utf-8")) > MAX_TOOL_RESULT - 256:
         # Keep the escaped JSON response within the runtime's default tool budget.
         low, high = 0, len(text)
@@ -61,7 +69,7 @@ def read_chunk(root, path, offset, limit):
         text = text[:low]
         consumed = len(text.encode("utf-8"))
     if raw and not consumed:
-        raise ValueError("limit_splits_character")
+        raise ToolRejected("read_limit_splits_character")
     end = offset + consumed
     return ToolResult(True, text, {"offset": offset, "next_offset": end if end < size else None,
                                    "total_bytes": size, "truncated": end < size})
