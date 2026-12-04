@@ -5,6 +5,24 @@ import re
 from contracts.types import ToolResult
 
 
+TOOL_NAMES = ("search_docs", "list_files", "read_file", "write_file", "run_command")
+
+# A03-FIX can reject a request before it reaches ToolPort. Its known public
+# codes can be stored, but a pre-dispatch event never supplies trusted args.
+AGENT_PREFLIGHT_ERRORS = frozenset({
+    "generated_artifact_required", "incomplete_file_content", "incomplete_python_source",
+    "invalid_python_syntax", "noncontiguous_file_read", "research_required", "root_cwd_required",
+    "unsupported_public_command", "unverified_import",
+})
+
+
+def public_preflight(data):
+    name, code = data.get("name"), data.get("code")
+    if name in TOOL_NAMES and isinstance(code, str) and code in AGENT_PREFLIGHT_ERRORS:
+        return {"name": name, "error": code}
+    return {}
+
+
 HINTS = {
     "invalid_arguments": "Check the required argument names, types and bounds for this tool.",
     "unknown_tool": "Use a tool listed in the function definitions.",

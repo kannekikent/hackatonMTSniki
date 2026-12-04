@@ -16,7 +16,7 @@ from data_platform.fixture import FIXTURE
 from file_read import MAX_CHUNK, protected_path, read_chunk
 from project_flow import ANALYTICS as PROJECT_ID, ANALYZE, ETL, FLOWS, REPORTS, etl_command
 from sandbox import DockerSandbox, SandboxError, capture, noop
-from tool_feedback import ToolRejected, command_result, rejection, sandbox_rejection
+from tool_feedback import TOOL_NAMES, ToolRejected, command_result, rejection, sandbox_rejection
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -288,8 +288,7 @@ class WorkspaceTools:
                 for path, content in result.files.items():
                     self.write("reports/" + path, content)
             return command_result(result)
-        known = ("search_docs", "list_files", "read_file", "write_file", "run_command")
-        raise ToolRejected("invalid_arguments" if name in known else "unknown_tool")
+        raise ToolRejected("invalid_arguments" if name in TOOL_NAMES else "unknown_tool")
 
 
 def tool_path(value, *, root_allowed=False):

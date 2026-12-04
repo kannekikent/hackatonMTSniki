@@ -19,20 +19,24 @@ from failure_diagnostics import FailureDiagnostics, LOG as DIAGNOSTICS_LOG, main
 from gate import TrustedGate, prepare_publication
 from project_flow import ETL, FLOWS
 from sandbox import SandboxError, kill_process
+from tool_feedback import AGENT_PREFLIGHT_ERRORS, TOOL_NAMES, public_preflight
 from worker import LostLease, append_event
 from workspace import PROJECT_ID, ROOT, WorkspaceTools, clone_candidate
 
 
 # Only stable runtime codes are stored. Model-authored text is never persisted as an error.
 RUNTIME_ERRORS = frozenset({
-    "access_denied", "agent_failed", "ambiguous_task", "api_error", "authentication_failed",
+    "access_denied", "agent_failed", "ambiguous_task", "analyst_prerequisites_not_met", "api_error",
+    "authentication_failed", "dataset_sample_budget_exceeded",
     "context_limit_exceeded", "gate_failed", "gate_unavailable", "incomplete_file_content",
-    "invalid_model_response", "invalid_plan", "invalid_provider_configuration", "invalid_tool_arguments",
+    "invalid_implementation_plan", "invalid_model_response", "invalid_plan", "invalid_provider_configuration",
+    "invalid_read_metadata", "invalid_tool_arguments",
     "invalid_tool_result", "max_calls_exceeded", "missing_provider_configuration",
     "model_output_limit_exceeded", "model_refused_or_truncated", "provider_error",
-    "rate_limited", "report_write_failed", "timeout", "tool_failed", "tool_result_limit_exceeded",
+    "rate_limited", "repeated_failed_command", "report_write_failed", "source_read_limit_exceeded",
+    "timeout", "tool_failed", "tool_result_limit_exceeded",
     "transport_or_tls_error", "unsupported_project", "unsupported_task",
-})
+}) | AGENT_PREFLIGHT_ERRORS
 
 
 def runtime_error(value):
@@ -136,7 +140,7 @@ def agent_event(queue, job, message, *, expected_role=Role.ANALYST):
             safe["role"] = role.value
         elif kind in {EventKind.TOOL_STARTED, EventKind.TOOL_FINISHED}:
             name = data.get("name")
-            if name in {"search_docs", "list_files", "read_file", "write_file", "run_command"}:
+            if name in TOOL_NAMES:
                 safe["name"] = name
             if type(data.get("ok")) is bool:
                 safe["ok"] = data["ok"]
@@ -145,7 +149,7 @@ def agent_event(queue, job, message, *, expected_role=Role.ANALYST):
         elif kind == EventKind.MODEL_USAGE:
             safe = usage_fields(data)
         elif kind == EventKind.ERROR:
-            safe["error"] = runtime_error(message.get("message"))
+            safe = public_preflight(data) or {"error": runtime_error(message.get("message"))}
         append_event(queue.db, job.run_id, kind.value, kind.value.replace("_", " ").capitalize() + ".", safe)
 
 
@@ -177,6 +181,10 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard, *, diagnos
                 result = {"cancelled": tools.cancelled()}
             elif action == "emit":
                 agent_event(queue, job, message, expected_role=gate.flow.role)
+                if diagnostics is not None and message["kind"] == EventKind.ERROR:
+                    preflight = public_preflight(message["data"])
+                    if preflight:
+                        diagnostics.append({**preflight, "stage": "agent_preflight", "ok": False})
                 result = {}
             elif action == "gate":
                 if not queue.advance(job, Status.VALIDATING):
