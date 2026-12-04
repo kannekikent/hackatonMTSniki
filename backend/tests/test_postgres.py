@@ -211,6 +211,32 @@ class PostgresTests(TestCase):
                 VALUES (%s, 1, 'status', 'duplicate', '{}')
             """, (job.run_id,))
 
+    def test_routing_diagnostics_survive_postgres_and_the_events_api(self):
+        task_id = self.create()
+        job = self.queue.claim(FIXTURE_ID)
+        route = {"selected_role": "ml_engineer", "supported": True, "supported_type": "boolean",
+                 "reason_category": "within_scope", "allowed_capabilities": ["campaign_metrics"],
+                 "refusal_category": "routing_role_project_mismatch",
+                 "classification_attempt": 2, "classification_limit": 2}
+        limit = {"limit_reached": True, "refusal_category": "routing_role_project_mismatch",
+                 "classification_attempt": 2, "classification_limit": 2}
+        agent_event(self.queue, job, {"kind": "status", "data": {"routing": route | {"raw": "discard"}}})
+        agent_event(self.queue, job, {"kind": "error", "message": "Routing classification limit reached",
+                                       "data": {"routing": limit}})
+        agent_event(self.queue, job, {"kind": "model_usage", "data": {
+            "http_status": 429, "error": "rate_limited", "body": "discard",
+        }})
+        response = self.client.get(f"/api/v1/runs/{job.run_id}/events?after=1")
+        self.assertEqual(response.status_code, 200)
+        events = response.json()["items"]
+        self.assertEqual([event["data"] for event in events], [
+            {"routing": route}, {"routing": limit},
+            {"http_status": 429, "error": "rate_limited",
+             "prompt_tokens": None, "completion_tokens": None, "total_tokens": None},
+        ])
+        self.assertIsNone(self.run_view(job.run_id)["role"])
+        self.assertEqual(self.task(task_id)["status"], "routing")
+
     def test_fake_success_does_not_publish_ready_and_failure_is_sanitized(self):
         first = self.create()
         self.assertTrue(tick(self.queue, lambda *_: AgentOutcome(True, None)))

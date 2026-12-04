@@ -23,6 +23,27 @@ from worker import LostLease, append_event
 from workspace import PROJECT_ID, ROOT, WorkspaceTools, clone_candidate
 
 
+ROUTING_ERRORS = frozenset({
+    "routing_invalid_json", "routing_invalid_schema", "routing_invalid_supported",
+    "routing_missing_role", "routing_invalid_reason_category", "routing_invalid_role",
+    "routing_invalid_steps", "routing_invalid_function", "routing_contradiction",
+    "routing_role_project_mismatch", "routing_project_incompatible", "routing_out_of_scope",
+    "routing_ambiguous_task",
+})
+ROUTING_ENUMS = {
+    "selected_role": frozenset({"analyst", "engineer", "ml_engineer", None}),
+    "supported_type": frozenset({
+        "boolean", "string", "integer", "number", "array", "object", "null", "missing", "other",
+    }),
+    "reason_category": frozenset({"within_scope", "project_mismatch", "out_of_scope", "ambiguous", "invalid"}),
+}
+ROUTING_CAPABILITIES = frozenset({
+    "descriptive_analysis", "campaign_metrics", "data_quality_report", "analysis_code_edit",
+    "etl_ingestion", "normalization", "deduplication", "data_pipeline_code_edit",
+    "feature_preparation", "model_training", "model_evaluation", "ml_pipeline_code_edit",
+})
+
+
 # Only stable runtime codes are stored. Model-authored text is never persisted as an error.
 RUNTIME_ERRORS = frozenset({
     "access_denied", "agent_failed", "ambiguous_task", "analyst_prerequisites_not_met", "api_error",
@@ -35,11 +56,44 @@ RUNTIME_ERRORS = frozenset({
     "rate_limited", "repeated_failed_command", "report_write_failed", "source_read_limit_exceeded",
     "timeout", "tool_failed", "tool_result_limit_exceeded",
     "transport_or_tls_error", "unsupported_project", "unsupported_task",
-}) | AGENT_PREFLIGHT_ERRORS
+}) | AGENT_PREFLIGHT_ERRORS | ROUTING_ERRORS
 
 
 def runtime_error(value):
     return value if isinstance(value, str) and value in RUNTIME_ERRORS else "agent_failed"
+
+
+def routing_fields(data, *, limit_event=False):
+    if not isinstance(data, dict) or (limit_event and data.get("limit_reached") is not True):
+        return {}
+
+    safe = {}
+    refusal = data.get("refusal_category")
+    if isinstance(refusal, str) and refusal in ROUTING_ERRORS:
+        safe["refusal_category"] = refusal
+    for key, allowed in (("classification_attempt", (1, 2)), ("classification_limit", (2,))):
+        value = data.get(key)
+        if type(value) is int and value in allowed:
+            safe[key] = value
+
+    if limit_event:
+        safe["limit_reached"] = True
+        return safe
+
+    if "refusal_category" in data and refusal is None:
+        safe["refusal_category"] = None
+    for key, options in ROUTING_ENUMS.items():
+        value = data.get(key)
+        if key in data and (value is None or isinstance(value, str)) and value in options:
+            safe[key] = value
+    if "supported" in data and (data["supported"] is None or type(data["supported"]) is bool):
+        safe["supported"] = data["supported"]
+    capabilities = data.get("allowed_capabilities")
+    if isinstance(capabilities, list):
+        safe["allowed_capabilities"] = list(dict.fromkeys(
+            item for item in capabilities if isinstance(item, str) and item in ROUTING_CAPABILITIES
+        ))
+    return safe
 
 
 def usage_fields(data):
@@ -56,6 +110,9 @@ def usage_fields(data):
         safe[key] = value if type(value) is int and 0 <= value <= 10_000_000 else None
     if data.get("error") is not None:
         safe["error"] = runtime_error(data["error"])
+    http_status = data.get("http_status")
+    if type(http_status) is int and 100 <= http_status <= 599:
+        safe["http_status"] = http_status
     return safe
 
 
@@ -147,8 +204,15 @@ def agent_event(queue, job, message):
             safe["passed"] = data["passed"]
         elif kind == EventKind.MODEL_USAGE:
             safe = usage_fields(data)
+        elif kind == EventKind.STATUS:
+            routing = routing_fields(data.get("routing"))
+            if routing:
+                safe["routing"] = routing
         elif kind == EventKind.ERROR:
-            safe = public_preflight(data) or {"error": runtime_error(message.get("message"))}
+            routing = routing_fields(data.get("routing"), limit_event=True)
+            safe = {"routing": routing} if routing else (
+                public_preflight(data) or {"error": runtime_error(message.get("message"))}
+            )
         append_event(queue.db, job.run_id, kind.value, kind.value.replace("_", " ").capitalize() + ".", safe)
 
 
