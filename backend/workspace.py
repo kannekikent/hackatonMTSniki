@@ -1,4 +1,4 @@
-"""Trusted materialization and candidate-local ToolPort for ads-analytics."""
+"""Trusted materialization and candidate-local ToolPort."""
 
 import json
 import os
@@ -10,19 +10,15 @@ import unicodedata
 
 from psycopg.types.json import Jsonb
 
-from benchmark.grader import TASK_ID
-from benchmark.safe_io import read_bytes, snapshot
+from benchmark.safe_io import read_bytes, read_json, snapshot
 from contracts.types import ToolCall, ToolResult
 from data_platform.fixture import FIXTURE
-from data_platform.materialize import materialize
 from file_read import MAX_CHUNK, protected_path, read_chunk
+from project_flow import ANALYTICS as PROJECT_ID, ANALYZE, ETL, FLOWS, REPORTS, etl_command
 from sandbox import DockerSandbox, SandboxError, capture, noop
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROJECT_ID = "ads-analytics"
-REPORTS = ("reports/metrics.json", "reports/report.md")
-ANALYZE = ["src/analyze.py", "--input", "data/smoke.json", "--output-dir", "reports"]
 PUBLIC_TESTS = ["-m", "unittest", "discover", "-s", "tests", "-v"]
 MAX_FILE = 1024 * 1024
 
@@ -53,19 +49,27 @@ def external_state(path: Path) -> Path:
     return root
 
 
-def register(db, root: Path, dataset: Path = FIXTURE):
+def register(db, root: Path, dataset: Path = FIXTURE, *, project_id=PROJECT_ID):
+    flow = FLOWS[project_id]
     area = Path(mkdtemp(prefix="baseline-", dir=root))
     try:
         repo, evaluation = area / "repo", area / "evaluation"
-        meta = materialize(repo, evaluation, dataset=dataset, allow_fixture_evidence=False)
-        if (meta["project_id"] != PROJECT_ID
+        meta = flow.materialize(repo, evaluation, dataset=dataset, allow_fixture_evidence=False)
+        policy = read_json(evaluation, "policy.json")
+        current = snapshot(repo)
+        if (meta["project_id"] != project_id or policy["task_id"] != flow.task_id
+                or policy["base_commit"] != meta["base_commit"]
+                or policy["allow_fixture_evidence"] is not False
+                or policy["baseline"] != current
                 or git(repo, "rev-parse", "HEAD").decode().strip() != meta["base_commit"]
-                or snapshot(repo)["sha256"] != meta["baseline_sha256"]
-                or meta["expected_artifacts"] != ["reports/report.md", "reports/metrics.json"]):
+                or current["sha256"] != meta["baseline_sha256"]
+                or set(meta["expected_artifacts"]) != set(flow.artifacts)
+                or meta["sandbox_argv"] != ["python", "-I", "-B", *flow.command]):
             raise ValueError("unverified_baseline")
         definition = json.loads((ROOT / "benchmark/tasks/dev.json").read_text(encoding="utf-8"))
-        task = next(item["task"] for item in definition["tasks"] if item["eval_id"] == TASK_ID)
-        if task["allowed_paths"] != meta["allowed_paths"]:
+        task = next(item["task"] for item in definition["tasks"] if item["eval_id"] == flow.task_id)
+        if (task["project_id"] != project_id or tuple(task["allowed_paths"]) != flow.roots
+                or tuple(meta["allowed_paths"]) != flow.roots):
             raise ValueError("policy_mismatch")
         db.execute("""
             INSERT INTO mts.registered_projects
@@ -77,12 +81,12 @@ def register(db, root: Path, dataset: Path = FIXTURE):
                 base_commit_sha=excluded.base_commit_sha, evaluation_dir=excluded.evaluation_dir,
                 allowed_paths=excluded.allowed_paths, acceptance=excluded.acceptance,
                 evaluation_task=excluded.evaluation_task, materialization=excluded.materialization
-        """, (PROJECT_ID, "Аналитика рекламных событий", task["description"], str(repo),
+        """, (project_id, flow.title, task["description"], str(repo),
               meta["base_commit"], str(evaluation), meta["allowed_paths"], task["acceptance"] + [
-                  "Report sections: Method, Results, Limitations, Reproduction. Run the analyzer after editing.",
-                  "Use python -I -B src/analyze.py --input data/smoke.json --output-dir reports.",
+                  "Report sections: Method, Results, Limitations, Reproduction. Run the public CLI after editing.",
+                  "Use " + " ".join(meta["sandbox_argv"]) + ".",
               ],
-              TASK_ID, Jsonb(meta)))
+              flow.task_id, Jsonb(meta)))
         return meta["base_commit"]
     except Exception:
         shutil.rmtree(area)
@@ -120,7 +124,13 @@ def clone_candidate(row, state: Path, run_id, guard=noop):
             or repo.resolve() != repo or evaluation.resolve() != evaluation):
         raise ValueError("untrusted_registration")
     meta = row["materialization"]
-    if (git(repo, "rev-parse", "HEAD", guard=guard).decode().strip() != row["base_commit_sha"]
+    policy = read_json(evaluation, "policy.json")
+    flow = FLOWS[row["project_id"]]
+    if (meta != read_json(evaluation, "materialization.json")
+            or policy["task_id"] != flow.task_id
+            or row["evaluation_task"] != flow.task_id or meta["project_id"] != flow.project_id
+            or policy["base_commit"] != row["base_commit_sha"]
+            or git(repo, "rev-parse", "HEAD", guard=guard).decode().strip() != row["base_commit_sha"]
             or snapshot(repo)["sha256"] != meta["baseline_sha256"]):
         raise ValueError("baseline_changed")
     area = state / ("run-" + str(run_id))
@@ -129,9 +139,19 @@ def clone_candidate(row, state: Path, run_id, guard=noop):
         checkout, candidate = area / "commit", area / "candidate"
         git(area, "clone", "--no-hardlinks", "--no-checkout", "--", str(repo), "commit", guard=guard)
         git(checkout, "checkout", "--detach", row["base_commit_sha"], guard=guard)
-        shutil.copytree(checkout, candidate, ignore=shutil.ignore_patterns(".git"))
+        shutil.copytree(checkout, candidate, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+        if snapshot(candidate)["sha256"] != meta["baseline_sha256"]:
+            raise ValueError("checkout_changed")
         (candidate / "reports").mkdir(exist_ok=True, mode=0o755)
+        # Docker's unprivileged user can read only this verified tree, even if
+        # the worker was started with a restrictive umask. The run parent stays 0700.
         candidate.chmod(0o755)
+        for directory, folders, files in os.walk(candidate):
+            for folder in folders:
+                (Path(directory) / folder).chmod(0o755)
+            for name in files:
+                child = Path(directory) / name
+                child.chmod(0o644 | (child.stat().st_mode & 0o111))
         if snapshot(candidate)["sha256"] != meta["baseline_sha256"]:
             raise ValueError("checkout_changed")
         return area, checkout, candidate, evaluation
@@ -140,26 +160,31 @@ def clone_candidate(row, state: Path, run_id, guard=noop):
         raise
 
 
-def command_plan(argv, cwd):
+def command_plan(argv, cwd, project_id=PROJECT_ID):
     if (cwd != "." or not isinstance(argv, list) or not argv
             or argv[0] not in {"python", "python3"} or any(not isinstance(value, str) for value in argv)):
         raise ValueError("unsupported_command")
     args = argv[1:]
     while args and args[0] in {"-I", "-B"}:
         args = args[1:]
-    if args in (ANALYZE, ["src/analyze.py"]):
-        return ("python", "-I", "-B", *ANALYZE[:-1], "/outputs/tool"), "tool"
+    command = FLOWS[project_id].command
+    if args in (command, command[:1]):
+        if project_id == ETL:
+            return etl_command("data/raw"), "tool"
+        return ("python", "-I", "-B", *command[:-1], "/outputs/tool"), "tool"
     if args in (PUBLIC_TESTS, PUBLIC_TESTS[:-1]):
         return ("python", "-B", *PUBLIC_TESTS), None
     raise ValueError("unsupported_command")
 
 
 class WorkspaceTools:
-    def __init__(self, path: Path, roots: tuple[str, ...], sandbox: DockerSandbox, guard=noop):
+    def __init__(self, path: Path, roots: tuple[str, ...], sandbox: DockerSandbox, guard=noop,
+                 *, project_id=PROJECT_ID):
         self.path = path
         self.roots = roots
         self.sandbox = sandbox
         self.guard = guard
+        self.project_id = project_id
 
     def cancelled(self):
         self.guard()
@@ -230,10 +255,16 @@ class WorkspaceTools:
             timeout = args["timeout_s"]
             if type(timeout) not in {int, float} or not 0 < timeout <= 1200:
                 raise ValueError("invalid_timeout")
-            argv, case = command_plan(args["argv"], args["cwd"])
-            result = self.sandbox.execute(self.path, argv, case=case, deadline=min(45, timeout),
-                                          guard=self.guard)
-            for path, content in result.files.items():
-                self.write("reports/" + path, content)
+            argv, case = command_plan(args["argv"], args["cwd"], self.project_id)
+            if self.project_id == ETL and case == "tool":
+                result = self.sandbox.execute_etl(self.path, argv, case=case, deadline=min(45, timeout),
+                                                  guard=self.guard)
+                for path, content in result.files.items():
+                    self.write(path, content)
+            else:
+                result = self.sandbox.execute(self.path, argv, case=case, deadline=min(45, timeout),
+                                              guard=self.guard)
+                for path, content in result.files.items():
+                    self.write("reports/" + path, content)
             return ToolResult(result.exit_code == 0, result.output[:4000], {"exit_code": result.exit_code})
         raise ValueError("unknown_tool")

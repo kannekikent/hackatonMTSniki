@@ -71,6 +71,10 @@ export interface Grade {
   passed: boolean;
   checks: { name: string; passed: boolean; detail: string }[];
   candidate_sha256: string;
+  execution?: {
+    case_order?: string[];
+    cases: Record<string, { exit_code: number; state_source_case?: string | null }>;
+  };
 }
 
 function runPath(id: string) {

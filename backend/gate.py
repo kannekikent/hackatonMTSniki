@@ -1,4 +1,4 @@
-"""Trusted verification of the frozen C02 analytics candidate."""
+"""Trusted verification of frozen C02 and C03 candidates."""
 
 from dataclasses import dataclass
 import json
@@ -8,14 +8,16 @@ import sys
 from tempfile import mkdtemp
 from uuid import uuid4
 
+from benchmark.etl_protocol import CASE_ORDER as ETL_CASES, policy as etl_policy
 from benchmark.execution import collect_execution, stage_inputs
 from benchmark.reference import validate_metrics, validate_report
 from benchmark.safe_io import read_bytes, read_json, snapshot
 from benchmark.specs import validate_grade_result
-from contracts.types import Check, GateReceipt, Role, ready_preconditions
+from contracts.types import Check, GateReceipt, ready_preconditions
 from digest import candidate_digest
-from sandbox import SandboxError, capture
-from workspace import REPORTS, ROOT, allowed, git
+from project_flow import ANALYTICS, ETL, FLOWS, REPORTS, etl_command
+from sandbox import ETL_FILES, SandboxError, capture
+from workspace import ROOT, allowed, git
 
 
 CASES = ("primary", "variant", "empty")
@@ -27,7 +29,7 @@ PUBLIC_HINTS = {
     "artifacts": "Generate the required public artifacts before checking.",
     "metrics_schema": "Validate field names, types and aggregation against the public schema.",
     "report": "Use the report sections and reproduction command in the public README.",
-    "execution": "Check the public CLI and rerun the analyzer with public inputs.",
+    "execution": "Check the public CLI and rerun the program with public inputs.",
     "trusted_verification": "Review the public requirements and rerun the candidate.",
 }
 GRADE_HINTS = {
@@ -35,6 +37,9 @@ GRADE_HINTS = {
     "artifacts": "metrics_schema",
     "reference_metrics": "metrics_schema",
     "report_sections": "report",
+    "etl_source_change": "source_changed",
+    "etl_primary": "metrics_schema",
+    "etl_idempotent_order_independent": "execution",
 }
 
 
@@ -55,9 +60,10 @@ class VerifiedCandidate:
     changed: tuple[str, ...]
     grader: dict
     execution: dict
+    policy_hash: str | None
 
 
-def changed_paths(current, baseline, roots):
+def changed_paths(current, baseline, roots, required=REPORTS):
     changes = tuple(sorted(
         path for path in current["files"].keys() | baseline["files"].keys()
         if (current["files"].get(path), current["modes"].get(path)) !=
@@ -68,31 +74,103 @@ def changed_paths(current, baseline, roots):
     if not any(path.startswith("src/") and path.endswith(".py")
                and path in current["files"] for path in changes):
         raise CandidateError("source_changed")
-    if not set(REPORTS) <= current["files"].keys():
+    if not set(required) <= current["files"].keys():
         raise CandidateError("artifacts")
     return changes
 
 
-def validate_evidence(grade, receipt, frozen):
+def validate_evidence(grade, receipt, frozen, *, project_id=ANALYTICS, policy_hash=None):
     validate_grade_result(grade)
     if (receipt["runner"] != "b03-sandbox-v1"
             or receipt["candidate_sha256"] != snapshot(frozen)["sha256"]
-            or set(receipt["cases"]) != set(CASES)
-            or any(case["exit_code"] != 0 for case in receipt["cases"].values())
             or not grade["passed"] or grade["metrics"].get("execution_verified") != 1
             or grade["metrics"].get("fixture_mode") != 0):
         raise ValueError("unverified_grade")
 
+    cases = receipt["cases"]
+    if project_id == ANALYTICS:
+        if set(cases) != set(CASES) or any(row["exit_code"] != 0 for row in cases.values()):
+            raise ValueError("unverified_grade")
+        return
 
-class AnalyticsGate:
-    def __init__(self, candidate, evaluation, area, roots, sandbox, guard):
+    if (receipt["version"] != "c03-execution-v1" or receipt["task_id"] != FLOWS[ETL].task_id
+            or receipt["project_id"] != ETL or not policy_hash or receipt["policy_sha256"] != policy_hash
+            or receipt["case_order"] != list(ETL_CASES) or cases.keys() != set(ETL_CASES)):
+        raise ValueError("etl_evidence_binding")
+    for case, evidence in cases.items():
+        required = set(ETL_FILES) if case != "conflict" else set()
+        if (type(evidence["exit_code"]) is not int
+                or evidence["exit_code"] != (2 if case == "conflict" else 0)
+                or evidence["state_source_case"] != ("primary" if case == "repeat" else None)
+                or set(evidence["files"]) != required):
+            raise ValueError("etl_case_evidence")
+
+
+class TrustedGate:
+    def __init__(self, candidate, evaluation, area, roots, sandbox, guard, *, project_id=ANALYTICS,
+                 run_id=None, task_id=None):
         self.candidate = candidate
         self.evaluation = evaluation
         self.area = area
         self.roots = roots
         self.sandbox = sandbox
         self.guard = guard
+        self.flow = FLOWS[project_id]
+        self.run_id = str(run_id) if run_id is not None else None
+        self.task_id = str(task_id) if task_id is not None else None
         self.latest: VerifiedCandidate | None = None
+
+    def _analytics_cases(self, frozen, policy, sources, attempt):
+        results = {}
+        for case in CASES:
+            self.guard()
+            argv = ("python", "-I", "-B", "src/analyze.py",
+                    "--input", f"/inputs/{case}.json", "--output-dir", f"/outputs/{case}")
+            if list(argv) != policy["cases"][case]["argv"]:
+                raise ValueError("unsafe_case_command")
+            executed = self.sandbox.execute(frozen, argv, case=case, source=Path(sources[case]),
+                                            guard=self.guard)
+            if executed.exit_code != 0:
+                raise CandidateError("execution")
+            output = attempt / ("output-" + case)
+            output.mkdir(mode=0o700)
+            for name, content in executed.files.items():
+                (output / name).write_bytes(content)
+            results[case] = {"exit_code": executed.exit_code, "output_dir": output}
+        return results
+
+    def _etl_cases(self, frozen, policy, sources, attempt):
+        results = {}
+
+        def run_case(case, volume=None):
+            self.guard()
+            argv = etl_command(f"/inputs/{case}")
+            spec = policy["cases"][case]
+            if list(argv) != spec["argv"]:
+                raise ValueError("unsafe_case_command")
+            result = self.sandbox.execute_etl(frozen, argv, case=case, source=Path(sources[case]),
+                                              volume=volume, guard=self.guard)
+            if result.exit_code != spec["expected_exit_code"]:
+                raise CandidateError("execution")
+            output = attempt / ("output-" + case)
+            output.mkdir(mode=0o700)
+            for name, data in result.files.items():
+                if name not in ETL_FILES:
+                    raise ValueError("unexpected_etl_output")
+                target = output / name
+                target.parent.mkdir(exist_ok=True)
+                target.write_bytes(data)
+                target.chmod(0o400)
+            results[case] = {"exit_code": result.exit_code, "output_dir": output,
+                             "state_source_case": "primary" if case == "repeat" else None}
+
+        # The primary snapshot is copied out before running repeat on the same live tmpfs.
+        with self.sandbox.output_volume(self.guard) as volume:
+            for case in ETL_CASES[:2]:
+                run_case(case, volume)
+        for case in ETL_CASES[2:]:
+            run_case(case)
+        return results
 
     def check(self) -> GateReceipt:
         self.latest = None
@@ -101,44 +179,44 @@ class AnalyticsGate:
         try:
             self.guard()
             policy = read_json(self.evaluation, "policy.json")
-            if policy["allow_fixture_evidence"] is not False:
+            if policy["allow_fixture_evidence"] is not False or policy["task_id"] != self.flow.task_id:
                 raise ValueError("fixture_policy")
             digest = candidate_digest(self.candidate)
-            changed = changed_paths(snapshot(self.candidate), policy["baseline"], self.roots)
+            changed = changed_paths(snapshot(self.candidate), policy["baseline"], self.roots, self.flow.artifacts)
+            if self.flow.project_id == ANALYTICS:
+                try:
+                    validate_metrics(read_json(self.candidate, REPORTS[0], 256 * 1024))
+                except (ValueError, KeyError, TypeError, OSError) as error:
+                    raise CandidateError("metrics_schema") from error
             try:
-                validate_metrics(read_json(self.candidate, REPORTS[0], 256 * 1024))
-            except (ValueError, KeyError, TypeError, OSError) as error:
-                raise CandidateError("metrics_schema") from error
-            try:
-                validate_report(read_bytes(self.candidate, REPORTS[1], 1024 * 1024))
+                entrypoint = self.flow.command[0].rsplit("/", 1)[-1]
+                validate_report(read_bytes(self.candidate, REPORTS[1], 1024 * 1024), entrypoint=entrypoint)
             except (ValueError, OSError) as error:
                 raise CandidateError("report") from error
             attempt = Path(mkdtemp(prefix="gate-", dir=self.area))
             frozen, private, inputs = attempt / "frozen", attempt / "private", attempt / "inputs"
             shutil.copytree(self.candidate, frozen)
             shutil.copytree(self.evaluation, private)
-            if candidate_digest(frozen) != digest:
+            if candidate_digest(frozen) != digest or policy != read_json(private, "policy.json"):
                 raise ValueError("snapshot_changed")
+            policy_hash = None
+            if self.flow.project_id == ETL:
+                policy, policy_hash = etl_policy(private)
             sources = stage_inputs(frozen, private, inputs)
-            results = {}
-            for case in CASES:
-                self.guard()
-                output = attempt / ("output-" + case)
-                output.mkdir(mode=0o700)
-                argv = ("python", "-I", "-B", "src/analyze.py",
-                        "--input", f"/inputs/{case}.json", "--output-dir", f"/outputs/{case}")
-                if list(argv) != policy["cases"][case]["argv"]:
-                    raise ValueError("unsafe_case_command")
-                try:
-                    executed = self.sandbox.execute(frozen, argv, case=case, source=Path(sources[case]),
-                                                    guard=self.guard)
-                except SandboxError as error:
-                    raise CandidateError("execution") from error
-                if executed.exit_code != 0:
-                    raise CandidateError("execution")
-                for name, content in executed.files.items():
-                    (output / name).write_bytes(content)
-                results[case] = {"exit_code": executed.exit_code, "output_dir": output}
+            # Staging is inside this 0700 attempt. Only the pinned source file
+            # or its four-file bundle is mounted into a container.
+            for path in map(Path, sources.values()):
+                if self.flow.project_id == ETL:
+                    path.chmod(0o755)
+                    for file in path.iterdir():
+                        file.chmod(0o644)
+                else:
+                    path.chmod(0o644)
+            try:
+                results = (self._etl_cases if self.flow.project_id == ETL else self._analytics_cases)(
+                    frozen, policy, sources, attempt)
+            except SandboxError as error:
+                raise CandidateError("execution") from error
             execution = collect_execution(frozen, private, results, runner="b03-sandbox-v1")
             if execution != read_json(private, "execution.json"):
                 raise ValueError("execution_record_changed")
@@ -157,12 +235,12 @@ class AnalyticsGate:
                 return rejected(receipt_id, digest, GRADE_HINTS.get(failed, "trusted_verification"))
             if code != 0:
                 raise ValueError("grader_inconsistent")
-            validate_evidence(grade, execution, frozen)
+            validate_evidence(grade, execution, frozen, project_id=self.flow.project_id, policy_hash=policy_hash)
             if candidate_digest(frozen) != digest or candidate_digest(self.candidate) != digest:
                 raise ValueError("candidate_changed")
             receipt = GateReceipt(receipt_id, digest, (Check("trusted_verification", True),),
                                   {"execution_verified": 1, "fixture_mode": 0})
-            self.latest = VerifiedCandidate(receipt, frozen, changed, grade, execution)
+            self.latest = VerifiedCandidate(receipt, frozen, changed, grade, execution, policy_hash)
             return receipt
         except CandidateError as error:
             return rejected(receipt_id, digest, error.category)
@@ -170,15 +248,25 @@ class AnalyticsGate:
             return rejected(receipt_id, digest, "trusted_verification")
 
 
+# Keep the B03 entry point for existing callers using the default analytics flow.
+AnalyticsGate = TrustedGate
+
+
 def prepare_publication(gate, checkout, base, outcome, guard):
     guard()
     approved = gate.latest
-    if approved is None or outcome.role != Role.ANALYST or outcome.report_path != "reports/report.md":
+    if approved is None or outcome.role != gate.flow.role or outcome.report_path != REPORTS[1]:
         raise ValueError("trusted_gate_required")
+    binding = {}
+    if gate.flow.project_id == ETL:
+        if gate.run_id is None or gate.task_id is None:
+            raise ValueError("publication_run_required")
+        binding = {"run_id": gate.run_id, "task_id": gate.task_id}
     digest = candidate_digest(approved.frozen)
     if digest != approved.receipt.candidate_sha256 or candidate_digest(gate.candidate) != digest:
         raise ValueError("candidate_changed_after_gate")
-    validate_evidence(approved.grader, approved.execution, approved.frozen)
+    validate_evidence(approved.grader, approved.execution, approved.frozen,
+                      project_id=gate.flow.project_id, policy_hash=approved.policy_hash)
     for name in approved.changed:
         source, destination = approved.frozen / name, checkout / name
         if source.is_file():
@@ -189,7 +277,7 @@ def prepare_publication(gate, checkout, base, outcome, guard):
     if candidate_digest(checkout) != digest:
         raise ValueError("commit_tree_changed")
     git(checkout, "add", "-A", "--", ".", guard=guard)
-    git(checkout, "commit", "-m", "Implement verified advertising analytics", guard=guard)
+    git(checkout, "commit", "-m", f"Implement verified {gate.flow.project_id} result", guard=guard)
     commit = git(checkout, "rev-parse", "HEAD", guard=guard).decode().strip()
     if (git(checkout, "rev-parse", "HEAD^", guard=guard).decode().strip() != base
             or candidate_digest(checkout) != digest or candidate_digest(approved.frozen) != digest
@@ -206,8 +294,12 @@ def prepare_publication(gate, checkout, base, outcome, guard):
         ("changes.diff", "text/plain", diff),
         ("grader.json", "application/json", json.dumps({
             **approved.grader, "receipt_id": approved.receipt.receipt_id,
-            "candidate_sha256": digest, "c02_snapshot_sha256": approved.execution["candidate_sha256"],
-            "commit_sha": commit, "execution": approved.execution,
+            "candidate_sha256": digest,
+            f"{gate.flow.verifier.lower()}_snapshot_sha256": approved.execution["candidate_sha256"],
+            "commit_sha": commit, "execution": approved.execution, **binding,
         }, ensure_ascii=False, allow_nan=False).encode("utf-8")),
     ]
+    if gate.flow.project_id == ETL:
+        csv_path = next(name for name in ETL_FILES if name.endswith(".csv"))
+        files.append(("daily_campaign.csv", "text/csv", read_bytes(approved.frozen, csv_path, ETL_FILES[csv_path])))
     return approved.receipt, commit, files

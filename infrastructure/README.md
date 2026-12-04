@@ -130,10 +130,9 @@ docker compose --env-file infrastructure/.env -f infrastructure/compose.yml \
 uv sync --directory backend --frozen
 uv sync --directory agent_core --frozen
 
-umask 077
 export B03_STATE="$(cd .. && pwd -P)/.mts-analytics-local"
-mkdir -p "$B03_STATE"
-sed -n 's/^B02_APP_PASSWORD=//p' infrastructure/.env > "$B03_STATE/app-password"
+mkdir -p -m 700 "$B03_STATE"
+( umask 077; sed -n 's/^B02_APP_PASSWORD=//p' infrastructure/.env > "$B03_STATE/app-password" )
 export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=55432 POSTGRES_USER=mts_app
 export POSTGRES_PASSWORD_FILE="$B03_STATE/app-password"
 export PYTHONPATH="$PWD"
@@ -229,3 +228,40 @@ uv run --directory backend --frozen python -m worker --register --state-dir "$B0
 baseline SHA, run ID, число попыток, время и подтверждения независимой
 проверки. Для теста с локальным провайдером используйте только
 `GIGACHAT_CREDENTIALS` из доверенной оболочки, не включайте секрет в логи.
+
+## B05 · рекламный ETL
+
+Поднимите обычный локальный Compose и доверенный worker по инструкциям B03.
+Существующий проект Analyst остаётся доступен. Для добавления учебного
+ETL зарегистрируйте C03 baseline в том же приватном каталоге состояния.
+
+```sh
+PYTHONPATH="$PWD" uv run --directory backend --frozen python -m worker \
+  --register --project ads-etl --state-dir "$B03_STATE"
+curl -fsS http://127.0.0.1:5173/api/v1/projects
+```
+
+Регистрация публикует проект для постановки задач. Для выполнения нужна версия
+Agent Core с реализованным профилем Data Engineer. `--real --project ads-etl`
+проверяет профиль до получения задачи. Для планирования нужен `GIGACHAT_MODEL`,
+для роли можно дополнительно задать `GIGACHAT_MODEL_ENGINEER`.
+
+```sh
+PYTHONPATH="$PWD" uv run --directory backend --frozen python -m worker \
+  --real --project ads-etl --state-dir "$B03_STATE"
+```
+
+Оператор выбирает «Рекламный ETL» и создаёт `dev-etl-001`. Укажите
+устранение точных дублей до join и идемпотентную запись дневной витрины.
+Независимая проверка выполняет primary → repeat → shuffled → variant →
+empty → conflict. Primary и repeat используют один живой tmpfs, результат
+primary снимается до repeat. Для остальных запусков выделяется чистый том.
+Конфликт требует код 2 и пустой том. Кандидат и staged CSV/JSON монтируются
+только для чтения.
+
+В `grader.json` сохраняются оба дайджеста, policy SHA и привязка
+task/project/inputs/exit/output для шести случаев. Публикация дополнительно
+сверяет UUID задачи и запуска платформы с этой записью. После положительного
+результата доступны `daily_campaign.csv`, `metrics.json`, `report.md`,
+`changes.diff` и `grader.json`. Пароли и evaluation_dir не монтируются.
+Инфраструктурный прогон без модели и запуск реального A04 фиксируются отдельно.
