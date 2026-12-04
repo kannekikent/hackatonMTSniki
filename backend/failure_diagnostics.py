@@ -14,7 +14,7 @@ from uuid import UUID
 from benchmark.safe_io import MAX_DATA, read_bytes
 from file_read import MAX_CHUNK
 from gate import PUBLIC_HINTS
-from tool_feedback import HINTS
+from tool_feedback import HINTS, TOOL_NAMES
 from workspace import ANALYZE, PUBLIC_TESTS, REPORTS, command_plan
 
 
@@ -32,7 +32,6 @@ PUBLIC_PATHS = frozenset({
     "tests/test_analysis.py", *REPORTS,
 })
 DIFF_PATHS = ("src/analyze.py", *REPORTS)
-TOOL_NAMES = ("search_docs", "list_files", "read_file", "write_file", "run_command")
 RECORD_NAME = re.compile(r"unverified-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json")
 PENDING_NAME = re.compile(r"pending-[a-z0-9_]+\.tmp")
 LOG = logging.getLogger(__name__)
@@ -140,10 +139,13 @@ class FailureDiagnostics:
         self.omitted_tools = 0
         self.failed_checks = set()
 
-    def tool(self, request, result):
+    def append(self, entry):
         if len(self.tools) >= MAX_TOOL_CALLS:
             self.omitted_tools += 1
-            return
+        else:
+            self.tools.append(entry)
+
+    def tool(self, request, result):
         name = request.name if request.name in TOOL_NAMES else "unknown_tool"
         entry = {"name": name, "args": safe_arguments(name, request.args), "ok": result.ok}
         code = result.data.get("error")
@@ -154,7 +156,7 @@ class FailureDiagnostics:
             entry["exit_code"] = exit_code
         if request.name == "read_file" and result.ok:
             entry["incomplete"] = result.data.get("truncated") is True
-        self.tools.append(entry)
+        self.append(entry)
 
     def gate(self, receipt):
         self.failed_checks.update(check.name for check in receipt.checks

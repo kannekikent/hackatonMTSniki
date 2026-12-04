@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from threading import Event
 from time import time
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 from uuid import uuid4
 
 from agent_process import ToolProxy
@@ -95,6 +95,8 @@ class Coord07Tests(TestCase):
         rejected = self.command(cwd="src")
         unsupported = self.command(argv=["python", SECRET])
         messages = [
+            {"action": "emit", "kind": "error", "message": SECRET,
+             "data": {"name": "run_command", "code": "root_cwd_required", "args": SECRET}},
             {"action": "tool", "request": {"name": "write_file", "args": {
                 "path": "src/analyze.py", "content": f"# {SECRET}\npass\n",
             }}},
@@ -106,7 +108,7 @@ class Coord07Tests(TestCase):
                 "error": "gate_failed", "raw": SECRET,
             }},
         ]
-        queue = Mock()
+        queue = MagicMock()
         queue.claim.return_value = job
         queue.renew.return_value = False
         queue.db.execute.return_value.fetchone.return_value = {
@@ -118,14 +120,16 @@ class Coord07Tests(TestCase):
         with patch("controller.subprocess.Popen", return_value=process), \
                 patch("controller.agent_messages", return_value=iter(messages)), \
                 patch("controller.clone_candidate", return_value=(area, checkout, candidate, evaluation)), \
-                patch("controller.send") as send, patch("controller.publish") as publish:
+                patch("controller.send") as send, patch("controller.publish") as publish, \
+                patch("controller.append_event") as append_event:
             self.assertTrue(real_tick(queue, self.state, self.sandbox, Event(), Path("unused"), 60))
 
         envelopes = [call.args[1] for call in send.call_args_list]
-        with patch("agent_process.rpc", return_value=envelopes[2]):
+        with patch("agent_process.rpc", return_value=envelopes[3]):
             self.assertEqual(ToolProxy().call(rejected).data["error"], "unsupported_cwd")
-        self.assertEqual(envelopes[4]["checks"][0]["name"], "artifacts")
-        self.assertFalse(envelopes[4]["checks"][0]["passed"])
+        self.assertEqual(envelopes[5]["checks"][0]["name"], "artifacts")
+        self.assertFalse(envelopes[5]["checks"][0]["passed"])
+        self.assertEqual(append_event.call_args.args[-1], {"name": "run_command", "error": "root_cwd_required"})
         queue.finish_failure.assert_called_once_with(job, "gate_failed")
         publish.assert_not_called()
         self.sandbox.execute.assert_not_called()
@@ -142,9 +146,12 @@ class Coord07Tests(TestCase):
         self.assertEqual((record["status"], record["task_id"], record["run_id"], record["error"]),
                          ("UNVERIFIED", task.task_id, str(run_id), "gate_failed"))
         self.assertEqual(record["negative_checks"], ["artifacts"])
-        self.assertEqual(record["tools"][1]["error"], "unsupported_cwd")
-        self.assertEqual(record["tools"][1]["args"]["cwd"], "src")
-        self.assertNotIn("argv", record["tools"][2]["args"])
+        self.assertEqual(record["tools"][0], {
+            "name": "run_command", "error": "root_cwd_required", "stage": "agent_preflight", "ok": False,
+        })
+        self.assertEqual(record["tools"][2]["error"], "unsupported_cwd")
+        self.assertEqual(record["tools"][2]["args"]["cwd"], "src")
+        self.assertNotIn("argv", record["tools"][3]["args"])
         self.assertEqual(record["unverified_diff"]["files"][0]["path"], "src/analyze.py")
         self.assertNotIn("receipt_id", record)
 
