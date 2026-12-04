@@ -12,6 +12,9 @@ TASK_ID = "dev-analytics-001"
 
 
 def grade(task_id: str, candidate_dir: Path, evaluation_dir: Path) -> dict:
+    if task_id == "dev-ml-001":
+        from benchmark.ml_grader import grade_ml
+        return grade_ml(task_id, candidate_dir, evaluation_dir)
     if task_id == "dev-etl-001":
         from benchmark.etl_grader import grade_etl
         return grade_etl(task_id, candidate_dir, evaluation_dir)
