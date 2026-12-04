@@ -6,6 +6,7 @@ from time import monotonic
 from contracts.types import Check, EventKind, GateReceipt, RunContext, Task, ToolResult
 from agent_core.provider import GatewaySettings, ModelGateway
 from agent_core.runtime.runner import AgentRuntime
+from agent_core.runtime.budget import AgentError
 
 
 class PublicProbeTools:
@@ -63,8 +64,12 @@ def main():
                           "total_tokens": sum(tokens) if tokens and all(type(t) is int for t in tokens) else None,
                           "elapsed_s": monotonic() - started}), flush=True)
         return 0 if protocol_ok and not outcome.succeeded else 1
-    except Exception:
-        print(json.dumps({"event": "a03_protocol_probe", "protocol_ok": False, "error": "probe_unavailable"}))
+    except AgentError as error:
+        print(json.dumps({"event": "a03_protocol_probe", "protocol_ok": False, "error": str(error)}))
+        return 1
+    except Exception as error:
+        print(json.dumps({"event": "a03_protocol_probe", "protocol_ok": False,
+                          "error": "probe_unavailable", "exception_type": type(error).__name__}))
         return 1
     finally:
         if gateway is not None:
