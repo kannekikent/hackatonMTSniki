@@ -12,6 +12,11 @@ REQUIRED = ("README.md", "schemas/advertising.json", "src/analyze.py", "tests/te
 ANALYZE = ["src/analyze.py", "--input", "data/smoke.json", "--output-dir", "reports"]
 PUBLIC_TESTS = ["-m", "unittest", "discover", "-s", "tests", "-v"]
 ARTIFACTS = ("reports/metrics.json", "reports/report.md")
+PLAN_FUNCTION = "submit_implementation_plan"
+PLAN_SCHEMA = {"name": PLAN_FUNCTION,
+               "description": "Submit a concrete plan based on completed public research; this does not execute tools or code.",
+               "parameters": {"type": "object", "properties": {
+                   "steps": {"type": "array", "items": {"type": "string"}}}, "required": ["steps"]}}
 
 
 def command_kind(argv):

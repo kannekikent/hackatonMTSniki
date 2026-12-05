@@ -42,5 +42,5 @@ def correction_hint(code):
     if code in {"invalid_tool_arguments", "tool_arguments_limit_exceeded"}:
         return 'Follow the function schema exactly: read_file has path and optional integer offset/limit; list_files has path. No extra fields. Commands require cwd=".".'
     if code == "invalid_implementation_plan":
-        return 'Return only JSON {"steps":["concrete step", ...]} after research; do not call tools in this planning response.'
+        return 'Call submit_implementation_plan with only steps: an array of 1-20 nonempty concrete strings, each at most 1024 characters. Do not call project tools or execute code.'
     return "Return a nonempty valid assistant response or one valid native call to an available function, with arguments as a JSON object. Do not repeat the malformed response."

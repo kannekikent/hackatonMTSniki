@@ -8,7 +8,7 @@ from pydantic import BaseModel, ValidationError
 
 from contracts.types import ToolResult
 from agent_core.agents.analyst.discovery_probe import DeliveryGateway, PublicDiscoveryTools, run_probe
-from agent_core.agents.analyst.workflow import REQUIRED
+from agent_core.agents.analyst.workflow import REQUIRED, PLAN_FUNCTION
 from agent_core.provider import ModelGateway
 from agent_core.runtime.recovery import SAFE_CODES, STAGES
 from agent_core.tests.runtime_support import PLAN, SECRET, response, settings, Gate
@@ -122,12 +122,28 @@ class RuntimeProtocolTests(unittest.TestCase):
         self.assertEqual(outcome.metrics["corrections"], 1)
         self.assertEqual(gate.calls, 1)
 
-    def test_implementation_plan_preserves_schemas_and_disables_new_calls(self):
+    def test_implementation_plan_preserves_history_schemas_and_forces_control_call(self):
         outcome, _, _, sdk, _ = self.execute([*discovery(), write(), *finish()])
         self.assertTrue(outcome.succeeded)
         plan_payload = sdk.call_args_list[6].args[0]
-        self.assertEqual(plan_payload["function_call"], "none")
+        self.assertEqual(plan_payload["function_call"], {"name": PLAN_FUNCTION})
         self.assertIn("read_file", {f["name"] for f in plan_payload["functions"]})
+        self.assert_native_history(sdk)
+
+    def test_native_plan_is_validated_without_dispatch_or_orphan_history(self):
+        plan = response(name=PLAN_FUNCTION, args=json.loads(REVISED))
+        outcome, tools, _, sdk, _ = self.execute([*discovery()[:-1], plan, write(), *finish()])
+        self.assertTrue(outcome.succeeded)
+        self.assertFalse(any(c.name == PLAN_FUNCTION for c in tools.calls))
+        self.assert_native_history(sdk)
+
+    def test_native_plan_rejects_other_tool_and_oversized_steps_before_correction(self):
+        invalid = response(name=PLAN_FUNCTION, args={"steps": ["x" * 1025]})
+        valid = response(name=PLAN_FUNCTION, args=json.loads(REVISED))
+        outcome, tools, _, sdk, _ = self.execute([*discovery()[:-1], write(), invalid, valid, write(), *finish()])
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(outcome.metrics["corrections"], 2)
+        self.assertEqual(sum(c.name == "write_file" and c.args["path"] == "src/analyze.py" for c in tools.calls), 1)
         self.assert_native_history(sdk)
 
     def test_malformed_research_plan_is_corrected_once(self):
@@ -240,10 +256,12 @@ class RuntimeProtocolTests(unittest.TestCase):
 
 class DiscoveryProtocolTests(unittest.TestCase):
     def test_delivery_tracks_defaulted_continuation_without_rewriting_native_call(self):
+        from gigachat.models import Chat
         tools, gateway = PublicDiscoveryTools(), DeliveryGateway(settings())
         tools.files["schemas/advertising.json"] = b" " * 8000 + b"{}"
         calls = [0]
         def sdk(payload, *unused):
+            Chat.model_validate(payload)
             calls[0] += 1
             if calls[0] == 1:
                 return response(name="classify_task", args=json.loads(PLAN))
@@ -254,7 +272,7 @@ class DiscoveryProtocolTests(unittest.TestCase):
                     return read(path)
             if not tools.reads.sampled:
                 return read("data/smoke.json")
-            return response(REVISED)
+            return response(name=PLAN_FUNCTION, args=json.loads(REVISED))
         with patch.object(gateway, "_sdk_request", side_effect=sdk) as mocked:
             summary = run_probe(gateway, tools=tools, emit=lambda _: None)
         self.assertTrue(summary["protocol_ok"])
@@ -305,7 +323,7 @@ class DiscoveryProtocolTests(unittest.TestCase):
         self.assertFalse(summary["product_e2e"])
         self.assertTrue(all(c.name in ("list_files", "read_file", "search_docs") for c in tools.calls))
         self.assertLessEqual(summary["sample_bytes"], 1024)
-        self.assertEqual(mocked.call_args.args[0]["function_call"], "none")
+        self.assertEqual(mocked.call_args.args[0]["function_call"], {"name": PLAN_FUNCTION})
 
     def test_partial_discovery_cannot_be_reported_as_protocol_success(self):
         gateway, tools, logs = DeliveryGateway(settings()), PublicDiscoveryTools(), []

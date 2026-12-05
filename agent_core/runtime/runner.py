@@ -15,7 +15,7 @@ from .tools import FUNCTIONS, validate_call
 from .feedback import repair_feedback
 from .reading import ReadTracker
 from .recovery import DECODE_ERRORS, TOOL_ERRORS, safe_code, correction_hint
-from agent_core.agents.analyst.workflow import AnalystWorkflow
+from agent_core.agents.analyst.workflow import AnalystWorkflow, PLAN_FUNCTION, PLAN_SCHEMA
 from agent_core.agents.profiles import project_profile
 from agent_core.agents.routing import classify, ROUTING_FUNCTION, ROUTING_FUNCTIONS
 
@@ -144,27 +144,31 @@ class AgentRuntime:
                     if workflow.needs_plan():
                         stage, phase = "implementation_plan", "planning"
                         messages.append({"role": "user", "content":
-                            'Research is complete. Return JSON {"steps":[...]} with a concrete implementation '
-                            'plan based on the files and data samples you actually inspected. Do not write code yet.'})
+                            'Research is complete. Call submit_implementation_plan with steps: a concrete implementation '
+                            'plan based on the files and data samples you actually inspected. Do not write code or call project tools yet.'})
+                        plan_functions = [*functions, PLAN_SCHEMA]
                         try:
-                            revised = self._complete(messages, functions, role, budget, safe_emit, tools,
-                                                     allow_functions=False)
+                            revised = self._complete(messages, plan_functions, role, budget, safe_emit, tools,
+                                                     function_name=PLAN_FUNCTION)
                         except AgentError as error:
                             code = str(error)
                             if code in DECODE_ERRORS:
                                 stage = "model_decode"
-                                if correct(code, messages, functions):
+                                if correct(code, messages, [PLAN_SCHEMA]):
                                     continue
                             raise
                         try:
                             if revised.call is not None:
-                                raise ValueError
-                            steps = parse_json_object(revised.text, "invalid_implementation_plan")["steps"]
+                                if revised.call.name != PLAN_FUNCTION or set(revised.call.args) != {"steps"}:
+                                    raise ValueError
+                                steps = revised.call.args["steps"]
+                            else:
+                                steps = parse_json_object(revised.text, "invalid_implementation_plan")["steps"]
                             if (not isinstance(steps, list) or not 1 <= len(steps) <= 20
                                     or any(not isinstance(s, str) or not s.strip() or len(s) > 1024 for s in steps)):
                                 raise ValueError
                         except (SpikeError, KeyError, TypeError, ValueError):
-                            if correct("invalid_implementation_plan", messages, functions):
+                            if correct("invalid_implementation_plan", messages, [PLAN_SCHEMA]):
                                 continue
                             raise AgentError("invalid_implementation_plan") from None
                         workflow.planned = True
@@ -174,7 +178,9 @@ class AgentRuntime:
                             safe_emit(Event(EventKind.STATUS, "Read-only discovery and planning completed"))
                             return AgentOutcome(False, role, metrics={**budget.metrics(), "corrections": float(corrections)},
                                                 error="diagnostic_complete")
-                        messages.extend([revised.message, {"role": "user", "content":
+                        # Internal control decision, like routing; never an orphan ToolPort call.
+                        canonical_plan = {"role": "assistant", "content": json.dumps({"steps": steps}, ensure_ascii=False)}
+                        messages.extend([canonical_plan, {"role": "user", "content":
                             "Implement this plan. Use only inspected modules or the standard library. "
                             'Run the analyzer and public tests with cwd=".", then read both report artifacts.'}])
                         continue
