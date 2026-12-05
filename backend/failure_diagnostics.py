@@ -1,5 +1,6 @@
 """Private, bounded UNVERIFIED records for the worker operator."""
 
+from collections import deque
 import difflib
 import json
 import logging
@@ -24,6 +25,7 @@ RETENTION_SECONDS = 7 * 24 * 60 * 60
 MAX_RECORDS = 32
 MAX_RECORD_BYTES = 32 * 1024
 MAX_TOOL_CALLS = 48
+MAX_RUNTIME_ERRORS = 16
 DIFF_READ_BYTES = 16 * 1024
 DIFF_LINES = 1000
 DIFF_HUNKS = 12
@@ -143,6 +145,8 @@ class FailureDiagnostics:
         self.tools = []
         self.omitted_tools = 0
         self.failed_checks = set()
+        self.runtime_errors = deque(maxlen=MAX_RUNTIME_ERRORS)
+        self.omitted_runtime_errors = 0
 
     def append(self, entry):
         if len(self.tools) >= MAX_TOOL_CALLS:
@@ -163,6 +167,12 @@ class FailureDiagnostics:
             entry["incomplete"] = result.data.get("truncated") is True
         self.append(entry)
 
+    def runtime(self, event):
+        # The controller passes the same allowlisted metadata written to PostgreSQL.
+        if len(self.runtime_errors) == MAX_RUNTIME_ERRORS:
+            self.omitted_runtime_errors += 1
+        self.runtime_errors.append(event)
+
     def gate(self, receipt):
         self.failed_checks.update(check.name for check in receipt.checks
                                   if not check.passed and check.name in PUBLIC_HINTS)
@@ -175,6 +185,9 @@ class FailureDiagnostics:
             "tools": self.tools, "omitted_tools": self.omitted_tools,
             "negative_checks": sorted(self.failed_checks),
         }
+        if self.runtime_errors:
+            payload["runtime"] = list(self.runtime_errors)
+            payload["omitted_runtime_errors"] = self.omitted_runtime_errors
         if checkout is not None and candidate is not None:
             payload["unverified_diff"] = line_diff(checkout, candidate,
                                                    (self.flow.command[0], *self.flow.artifacts))
