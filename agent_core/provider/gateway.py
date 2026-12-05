@@ -11,6 +11,7 @@ from gigachat.api.chat import chat_sync
 from gigachat.exceptions import ResponseError
 from gigachat.models import Chat
 from httpx import HTTPError, TimeoutException
+from pydantic import ValidationError
 
 from contracts.types import Event, EventKind, Role, ToolCall
 from agent_core.runtime.budget import AgentError, RunBudget
@@ -86,12 +87,20 @@ class ModelGateway:
                          access_token=token.access_token)
 
     def complete(self, messages: list[dict], functions: list[dict], *,
-                 role: Role | None, budget: RunBudget, emit, cancelled) -> ModelReply:
+                 role: Role | None, budget: RunBudget, emit, cancelled, function_name=None,
+                 allow_functions=True) -> ModelReply:
         payload = {"model": self.settings.model_for(role), "messages": messages,
                    "temperature": 0, "max_tokens": self.settings.max_tokens}
         if functions:
-            payload.update(functions=functions, function_call="auto")
+            if not allow_functions and function_name is not None:
+                raise AgentError("invalid_model_request")
+            if function_name is not None and function_name not in {f["name"] for f in functions}:
+                raise AgentError("invalid_model_request")
+            choice = ({"name": function_name} if function_name else "auto") if allow_functions else "none"
+            payload.update(functions=functions, function_call=choice)
         else:
+            if function_name is not None:
+                raise AgentError("invalid_model_request")
             payload["function_call"] = "none"
         try:
             payload = self.sanitize(payload)
@@ -106,6 +115,7 @@ class ModelGateway:
                 pass
             response = None
             error = None
+            http_status = None
             started = budget.clock()
             try:
                 remaining = budget.reserve(cancelled)
@@ -117,12 +127,16 @@ class ModelGateway:
                                              budget, cancelled)
             except ResponseError as exc:
                 status = exc.status_code
+                http_status = status if type(status) is int and 100 <= status <= 599 else None
                 code = {401: "authentication_failed", 403: "access_denied",
                         429: "rate_limited"}.get(status, "api_error")
                 error = AgentError(code)
                 retryable = status == 429 or 500 <= status <= 599
             except (TimeoutException, TimeoutError):
                 error = AgentError("timeout")
+                retryable = False
+            except (ValidationError, json.JSONDecodeError):
+                error = AgentError("invalid_model_response")
                 retryable = False
             except HTTPError:
                 error = AgentError("transport_or_tls_error")
@@ -141,6 +155,7 @@ class ModelGateway:
                 emit(Event(EventKind.MODEL_USAGE, "Model attempt completed", {
                     "attempt": budget.attempts, "model": self.clean(payload["model"]),
                     "ok": error is None, "error": str(error) if error else None,
+                    "http_status": http_status,
                     "seconds": max(0.0, budget.clock() - started), **tokens,
                 }))
             except Exception:
@@ -164,6 +179,8 @@ class ModelGateway:
             choice = response.choices[0]
             if choice.finish_reason in ("blacklist", "length"):
                 raise AgentError("model_refused_or_truncated")
+            if choice.finish_reason not in ("stop", "function_call"):
+                raise AgentError("invalid_model_response")
             message = choice.message.model_dump(mode="json", exclude_none=True)
             if message.get("role") != "assistant":
                 raise AgentError("invalid_model_response")
@@ -177,8 +194,11 @@ class ModelGateway:
             if call is not None:
                 args = call["arguments"]
                 if isinstance(args, str):
-                    args = json.loads(args)
-                if not isinstance(args, dict) or not isinstance(call["name"], str):
+                    try:
+                        args = json.loads(args)
+                    except (ValueError, TypeError):
+                        raise AgentError("invalid_tool_arguments") from None
+                if not isinstance(args, dict) or not isinstance(call["name"], str) or not call["name"]:
                     raise AgentError("invalid_tool_arguments")
                 message["function_call"]["arguments"] = args
                 return ModelReply(message, ToolCall(call["name"], args))
