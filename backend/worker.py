@@ -213,15 +213,28 @@ def tick(queue: Queue, runner=fake_runner, *, project_id: str = FIXTURE_ID):
     return True
 
 
+def supported_engineer(executable, root):
+    # Inspect the trusted A profile without provider credentials or a model call.
+    from sandbox import capture
+
+    code, _ = capture([str(executable), "-B", "-c",
+        "from agent_core.agents.profiles import project_profile;"
+        "p=project_profile('ads-etl');"
+        "raise SystemExit(0 if p.implemented and p.role.value == 'engineer' else 1)"],
+        cwd=root, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONPATH": str(root)}, timeout=10)
+    return code == 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="Trusted platform worker")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--fake", action="store_true", help="process only the synthetic B02 fixture")
-    mode.add_argument("--real", action="store_true", help="run the registered analytics project")
-    mode.add_argument("--register", action="store_true", help="materialize and register ads-analytics")
+    mode.add_argument("--real", action="store_true", help="run a registered educational project")
+    mode.add_argument("--register", action="store_true", help="materialize and register an educational project")
     parser.add_argument("--once", action="store_true", help="run one recovery and claim cycle")
     parser.add_argument("--state-dir", help="private host directory outside the platform checkout")
-    parser.add_argument("--dataset", help="trusted C02 dataset for registration")
+    parser.add_argument("--dataset", help="trusted dataset for registration")
+    parser.add_argument("--project", choices=("ads-analytics", "ads-etl"), default="ads-analytics")
     parser.add_argument("--timeout", type=int, default=1200)
     args = parser.parse_args()
     if args.fake and os.environ.get("B02_FIXTURE_MODE") != "1":
@@ -246,29 +259,34 @@ def main():
 
                 state = external_state(Path(args.state_dir))
                 if args.register:
-                    sha = register(db, state, **({"dataset": Path(args.dataset).absolute()}
+                    sha = register(db, state, project_id=args.project, **({"dataset": Path(args.dataset).absolute()}
                                                  if args.dataset else {}))
-                    print(f"Registered ads-analytics at {sha}.")
+                    print(f"Registered {args.project} at {sha}.")
                     return
                 from controller import real_tick
                 from sandbox import DockerSandbox
 
                 executable = Path(os.environ.get("B03_AGENT_PYTHON",
                                                   ROOT / "agent_core/.venv/bin/python")).absolute()
-                if not executable.is_file() or not os.environ.get("GIGACHAT_CREDENTIALS") or not (
-                    os.environ.get("GIGACHAT_MODEL") or os.environ.get("GIGACHAT_MODEL_ANALYST")
-                ):
-                    raise SystemExit("A02 interpreter and local provider configuration required.")
+                if not executable.is_file():
+                    raise SystemExit("Trusted Agent Core interpreter required.")
+                if args.project == "ads-etl" and not supported_engineer(executable, ROOT):
+                    raise SystemExit("An implemented A04 Data Engineer profile is required for ads-etl.")
+                model = os.environ.get("GIGACHAT_MODEL")
+                if args.project == "ads-analytics":
+                    model = model or os.environ.get("GIGACHAT_MODEL_ANALYST")
+                if not os.environ.get("GIGACHAT_CREDENTIALS") or not model:
+                    raise SystemExit("Local provider credentials and model configuration required.")
                 sandbox = DockerSandbox(state)
                 sandbox.reap()
-                print("B03 trusted worker active for ads-analytics.", flush=True)
+                print(f"Trusted worker active for {args.project}.", flush=True)
             else:
                 print("B02 fake worker active for the synthetic fixture.", flush=True)
             while not stop.is_set():
                 if args.fake:
                     tick(queue)
                 else:
-                    real_tick(queue, state, sandbox, stop, executable, args.timeout)
+                    real_tick(queue, state, sandbox, stop, executable, args.timeout, project_id=args.project)
                 if args.once or stop.wait(1):
                     break
     except Exception as error:

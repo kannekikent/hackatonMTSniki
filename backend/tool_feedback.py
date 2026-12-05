@@ -37,7 +37,7 @@ HINTS = {
     "command_failed": "The command exited unsuccessfully. Check the public CLI and candidate source.",
     "command_timeout": "The sandbox command reached its time limit.",
     "command_output_limit": "The sandbox command produced too much output. Reduce its output and retry.",
-    "artifacts_unavailable": "The required public outputs could not be collected. Generate both reports listed in the README.",
+    "artifacts_unavailable": "The required public outputs could not be collected. Generate the artifacts listed in the README.",
     "execution_unavailable": "The sandbox could not complete the command.",
     "tool_unavailable": "The tool could not complete this request.",
 }

@@ -15,8 +15,9 @@ from uuid import UUID
 from benchmark.safe_io import MAX_DATA, read_bytes
 from file_read import MAX_CHUNK
 from gate import PUBLIC_HINTS
+from project_flow import ANALYTICS, FLOWS
 from tool_feedback import HINTS, TOOL_NAMES
-from workspace import ANALYZE, PUBLIC_TESTS, REPORTS, command_plan
+from workspace import PUBLIC_TESTS, REPORTS, command_plan
 
 
 DIRECTORY = "failure-diagnostics"
@@ -33,7 +34,6 @@ PUBLIC_PATHS = frozenset({
     "README.md", "data/smoke.json", "schemas/advertising.json", "src/analyze.py",
     "tests/test_analysis.py", *REPORTS,
 })
-DIFF_PATHS = ("src/analyze.py", *REPORTS)
 RECORD_NAME = re.compile(r"unverified-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json")
 PENDING_NAME = re.compile(r"pending-[a-z0-9_]+\.tmp")
 LOG = logging.getLogger(__name__)
@@ -71,12 +71,16 @@ def prune(state, *, now=None, purge=False):
         path.unlink()
 
 
-def safe_arguments(name, args):
+def safe_arguments(name, args, flow):
     if not isinstance(args, dict):
         return {}
     safe = {}
     path = args.get("path")
-    if isinstance(path, str) and path in PUBLIC_PATHS:
+    allowed_paths = PUBLIC_PATHS if flow.project_id == ANALYTICS else {
+        ".", "README.md", "data", "data/raw", "src", "tests", "artifacts", "reports",
+        flow.command[0], *flow.artifacts,
+    }
+    if isinstance(path, str) and path in allowed_paths:
         safe["path"] = path
     if name == "read_file":
         for field in ("offset", "limit"):
@@ -94,11 +98,11 @@ def safe_arguments(name, args):
         if type(timeout) in (int, float) and 0 < timeout <= 1200:
             safe["timeout_s"] = timeout
         try:
-            _, case = command_plan(args.get("argv"), ".")
+            _, case = command_plan(args.get("argv"), ".", flow.project_id)
         except ValueError:
             pass
         else:
-            safe["argv"] = ["python", "-I", "-B", *ANALYZE] if case == "tool" else [
+            safe["argv"] = ["python", "-I", "-B", *flow.command] if case == "tool" else [
                 "python", "-B", *PUBLIC_TESTS,
             ]
     return safe
@@ -111,9 +115,9 @@ def source_lines(root, path):
         return []
 
 
-def line_diff(checkout, candidate):
+def line_diff(checkout, candidate, paths):
     files = []
-    for path in DIFF_PATHS:
+    for path in paths:
         try:
             before, after = source_lines(checkout, path), source_lines(candidate, path)
         except (ValueError, OSError):
@@ -136,7 +140,8 @@ def line_diff(checkout, candidate):
 
 
 class FailureDiagnostics:
-    def __init__(self):
+    def __init__(self, project_id=ANALYTICS):
+        self.flow = FLOWS[project_id]
         self.tools = []
         self.omitted_tools = 0
         self.failed_checks = set()
@@ -151,7 +156,7 @@ class FailureDiagnostics:
 
     def tool(self, request, result):
         name = request.name if request.name in TOOL_NAMES else "unknown_tool"
-        entry = {"name": name, "args": safe_arguments(name, request.args), "ok": result.ok}
+        entry = {"name": name, "args": safe_arguments(name, request.args, self.flow), "ok": result.ok}
         code = result.data.get("error")
         if not result.ok:
             entry["error"] = code if isinstance(code, str) and code in HINTS else "tool_unavailable"
@@ -184,7 +189,8 @@ class FailureDiagnostics:
             payload["runtime"] = list(self.runtime_errors)
             payload["omitted_runtime_errors"] = self.omitted_runtime_errors
         if checkout is not None and candidate is not None:
-            payload["unverified_diff"] = line_diff(checkout, candidate)
+            payload["unverified_diff"] = line_diff(checkout, candidate,
+                                                   (self.flow.command[0], *self.flow.artifacts))
         raw = (json.dumps(payload, ensure_ascii=True, allow_nan=False) + "\n").encode("ascii")
         if len(raw) > MAX_RECORD_BYTES:
             raise ValueError("diagnostics_size")

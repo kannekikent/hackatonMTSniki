@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, Mock, patch
 from uuid import uuid4
 
 from agent_process import ToolProxy
+from benchmark.grader import TASK_ID
 from contracts.types import Status, Task, ToolCall
 from controller import real_tick
 from failure_diagnostics import DIRECTORY, MAX_RECORD_BYTES, MAX_RECORDS, RETENTION_SECONDS, prune
@@ -88,7 +89,7 @@ class Coord07Tests(TestCase):
         # independent execution/grader must not be reached in this failure.
         from benchmark.safe_io import snapshot
         private_file.write_text(json.dumps({
-            "allow_fixture_evidence": False, "baseline": snapshot(candidate),
+            "allow_fixture_evidence": False, "baseline": snapshot(candidate), "task_id": TASK_ID,
             "private": SECRET,
         }), encoding="utf-8")
 
