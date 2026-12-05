@@ -14,22 +14,16 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from contracts.types import AgentOutcome, EventKind, Role, Status, ToolCall
+from contracts.types import AgentOutcome, EventKind, Role, RunContext, Status, ToolCall
 from failure_diagnostics import FailureDiagnostics, LOG as DIAGNOSTICS_LOG, maintain
 from gate import AnalyticsGate, prepare_publication
+from runtime_diagnostics import AGENT_ERRORS, ROUTING_ERRORS, runtime_fields
 from sandbox import SandboxError, kill_process
-from tool_feedback import AGENT_PREFLIGHT_ERRORS, TOOL_NAMES, public_preflight
+from tool_feedback import TOOL_NAMES, public_preflight
 from worker import LostLease, append_event
 from workspace import PROJECT_ID, ROOT, WorkspaceTools, clone_candidate
 
 
-ROUTING_ERRORS = frozenset({
-    "routing_invalid_json", "routing_invalid_schema", "routing_invalid_supported",
-    "routing_missing_role", "routing_invalid_reason_category", "routing_invalid_role",
-    "routing_invalid_steps", "routing_invalid_function", "routing_contradiction",
-    "routing_role_project_mismatch", "routing_project_incompatible", "routing_out_of_scope",
-    "routing_ambiguous_task",
-})
 ROUTING_ENUMS = {
     "selected_role": frozenset({"analyst", "engineer", "ml_engineer", None}),
     "supported_type": frozenset({
@@ -45,18 +39,7 @@ ROUTING_CAPABILITIES = frozenset({
 
 
 # Only stable runtime codes are stored. Model-authored text is never persisted as an error.
-RUNTIME_ERRORS = frozenset({
-    "access_denied", "agent_failed", "ambiguous_task", "analyst_prerequisites_not_met", "api_error",
-    "authentication_failed", "dataset_sample_budget_exceeded",
-    "context_limit_exceeded", "gate_failed", "gate_unavailable", "incomplete_file_content",
-    "invalid_implementation_plan", "invalid_model_response", "invalid_plan", "invalid_provider_configuration",
-    "invalid_read_metadata", "invalid_tool_arguments",
-    "invalid_tool_result", "max_calls_exceeded", "missing_provider_configuration",
-    "model_output_limit_exceeded", "model_refused_or_truncated", "provider_error",
-    "rate_limited", "repeated_failed_command", "report_write_failed", "source_read_limit_exceeded",
-    "timeout", "tool_failed", "tool_result_limit_exceeded",
-    "transport_or_tls_error", "unsupported_project", "unsupported_task",
-}) | AGENT_PREFLIGHT_ERRORS | ROUTING_ERRORS
+RUNTIME_ERRORS = AGENT_ERRORS | {"agent_failed"}
 
 
 def runtime_error(value):
@@ -179,7 +162,7 @@ def send(process, body):
     process.stdin.flush()
 
 
-def agent_event(queue, job, message):
+def agent_event(queue, job, message, *, max_model_attempts=RunContext.max_calls):
     kind = EventKind(message["kind"])
     data = message["data"]
     if not isinstance(data, dict):
@@ -187,6 +170,7 @@ def agent_event(queue, job, message):
     with queue.db.transaction():
         queue._lock_active(job)
         safe = {}
+        event_message = kind.value.replace("_", " ").capitalize() + "."
         if kind == EventKind.ROUTED:
             role = Role(data["role"])
             if role != Role.ANALYST:
@@ -209,11 +193,17 @@ def agent_event(queue, job, message):
             if routing:
                 safe["routing"] = routing
         elif kind == EventKind.ERROR:
+            diagnostic = runtime_fields(data.get("runtime"), max_model_attempts=max_model_attempts)
             routing = routing_fields(data.get("routing"), limit_event=True)
-            safe = {"routing": routing} if routing else (
-                public_preflight(data) or {"error": runtime_error(message.get("message"))}
-            )
-        append_event(queue.db, job.run_id, kind.value, kind.value.replace("_", " ").capitalize() + ".", safe)
+            if diagnostic:
+                event_message = diagnostic["code"]
+                safe = {"error": event_message, "runtime": diagnostic}
+            elif routing:
+                safe = {"routing": routing}
+            else:
+                safe = public_preflight(data) or {"error": runtime_error(message.get("message"))}
+        append_event(queue.db, job.run_id, kind.value, event_message, safe)
+    return safe
 
 
 def invoke_agent(executable, context, tools, gate, queue, job, guard, *, diagnostics=None) -> AgentOutcome:
@@ -243,11 +233,12 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard, *, diagnos
             elif action == "cancelled":
                 result = {"cancelled": tools.cancelled()}
             elif action == "emit":
-                agent_event(queue, job, message)
+                event_data = agent_event(queue, job, message, max_model_attempts=context.max_calls)
                 if diagnostics is not None and message["kind"] == EventKind.ERROR:
-                    preflight = public_preflight(message["data"])
-                    if preflight:
-                        diagnostics.append({**preflight, "stage": "agent_preflight", "ok": False})
+                    if "runtime" in event_data:
+                        diagnostics.runtime(event_data["runtime"])
+                    elif "name" in event_data:
+                        diagnostics.append({**event_data, "stage": "agent_preflight", "ok": False})
                 result = {}
             elif action == "gate":
                 if not queue.advance(job, Status.VALIDATING):
