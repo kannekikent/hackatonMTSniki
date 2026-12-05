@@ -90,7 +90,7 @@ bounded sample data/smoke.json; implementation PLAN; модельный write_fi
 read_file({path, offset?, limit?}): offset/limit — целые UTF-8 bytes, offset>=0,
 limit=1..7000. Legacy {path} принимается. Ответ ToolResult.data содержит
 offset, next_offset (целое либо null), total_bytes, truncated. A запрашивает
-<=4096 для полных документов/кода, <=1024 для dataset samples и проверяет
+<=7000 для полных документов/кода, <=1024 для dataset samples и проверяет
 точное совпадение next_offset с offset+числом полученных UTF-8 байт. Пропуск,
 перекрытие, неверные метаданные и усечённый конверт не дают full-read proof.
 Один исходник/документ ограничен 32768 байтами. Суммарные dataset samples
@@ -108,3 +108,33 @@ ToolResult.ok=true должен сопровождаться exit_code=0. Нов
 эталонные значения. Все доказательства приёмки из раздела выше остаются
 обязательными. Без положительного реального receipt/commit/publishing
 успех продукта не заявляется, PR остаётся Draft.
+
+## Повтор после COORD-09 / A03-RUNTIME-FIX
+
+Использовать итоговый SHA существующего PR #24 и совместимый B04 из
+стенда координатора (в COORD-09 — e3e0525993107d2e465d2b276bbc95abe1c7b528).
+Зафиксировать интеграционный SHA/tree, пересобрать trusted worker, проверить
+новые agent_core/runtime/recovery.py и agents/analyst/discovery_probe.py
+внутри образа. Окружение VM, baseline, Docker/PostgreSQL и независимый gate
+сохранить. Выполнить одну свежую задачу штатным --real --once, с прежними
+max_calls=30 / timeout_s=1200 / max_repairs=2, без готового решения.
+
+Перед запуском B следует сохранить data.runtime ERROR по формату
+RUNTIME_PROTOCOL.md (включая discovery_step_required) и исходный fixed
+AgentOutcome.error. Старый B может отобразить их как agent_failed и потерять
+диагностику. Это отдельное изменение B, A его не вносит.
+
+После первого успешного инструмента A направляет обязательные read_file;
+необязательные offset/limit по умолчанию берутся из проверенного coverage
+только текущего файла. Explicit ошибочные параметры не заменяются. После
+полного исследования модель вызывает внутреннюю submit_implementation_plan:
+она валидируется A и не dispatch'ится в B. Реальных write_file/run_command
+это не заменяет. План структурно проверяется, его содержательность и качество
+будущего кода не гарантируются этим контролем.
+
+Последний настоящий read-only protocol подтвердил list_files(src), четыре
+полных обязательных файла, их доставку модели, input sample 1024 байта и
+план после исследования: 8 модельных запросов, 20107 токенов, 3.360 с,
+0 corrections. product_e2e=false, AgentOutcome.succeeded=false. План в этом
+прогоне был общим, это ограничение нужно учитывать в настоящем E2E.
+Полные критерии gate/candidate/publishing выше остаются обязательными.
