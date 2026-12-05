@@ -51,7 +51,7 @@ class AnalystWorkflow:
         """Only public prerequisites, never a solution or private expected data."""
         for path in self.missing_reads():
             entry = self.reads.files.get(path)
-            return {"path": path, "offset": entry.next_offset if entry else 0, "limit": 4096}
+            return {"path": path, "offset": entry.next_offset if entry else 0, "limit": 7000}
         if "data/smoke.json" not in self.reads.sampled:
             return {"path": "data/smoke.json", "offset": 0, "limit": 1024}
         return None

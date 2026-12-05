@@ -200,19 +200,84 @@ class RuntimeProtocolTests(unittest.TestCase):
 
     def test_guided_discovery_uses_the_actual_next_byte_offset(self):
         tools = MemoryTools()
-        tools.files["schemas/advertising.json"] = " " * 6000 + "{}"
+        tools.files["schemas/advertising.json"] = " " * 8000 + "{}"
         replies = [response(PLAN), list_src(), read("README.md"), read("schemas/advertising.json"),
-                   read("schemas/advertising.json", offset=4096), read("src/analyze.py"),
+                   read("schemas/advertising.json", offset=7000), read("src/analyze.py"),
                    read("tests/test_analysis.py"), read("data/smoke.json"), response(REVISED), write(), *finish()]
         outcome, _, _, sdk, _ = self.execute(replies, tools=tools)
         self.assertTrue(outcome.succeeded)
         page_payload = sdk.call_args_list[4].args[0]
         self.assertEqual(page_payload["function_call"], {"name": "read_file"})
-        self.assertIn('"offset": 4096', page_payload["messages"][-1]["content"])
+        self.assertIn('"offset": 7000', page_payload["messages"][-1]["content"])
         self.assert_native_history(sdk)
+
+    def test_guided_read_defaults_missing_offset_from_verified_progress(self):
+        tools = MemoryTools()
+        tools.files["schemas/advertising.json"] = " " * 8000 + "{}"
+        replies = [response(PLAN), list_src(), read("README.md"), read("schemas/advertising.json"),
+                   read("schemas/advertising.json"), read("src/analyze.py"),
+                   read("tests/test_analysis.py"), read("data/smoke.json"), response(REVISED), write(), *finish()]
+        outcome, _, _, sdk, _ = self.execute(replies, tools=tools)
+        self.assertTrue(outcome.succeeded)
+        pages = [c for c in tools.calls if c.args.get("path") == "schemas/advertising.json"]
+        self.assertEqual([c.args["offset"] for c in pages], [0, 7000])
+        self.assertEqual(outcome.metrics["corrections"], 0)
+        self.assert_native_history(sdk)
+
+    def test_guided_read_never_replaces_explicit_wrong_offset(self):
+        tools = MemoryTools()
+        tools.files["schemas/advertising.json"] = " " * 8000 + "{}"
+        replies = [response(PLAN), list_src(), read("README.md"), read("schemas/advertising.json"),
+                   read("schemas/advertising.json", offset=0), read("schemas/advertising.json"),
+                   read("src/analyze.py"), read("tests/test_analysis.py"), read("data/smoke.json"),
+                   response(REVISED), write(), *finish()]
+        outcome, _, _, _, _ = self.execute(replies, tools=tools)
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(outcome.metrics["corrections"], 1)
+        pages = [c for c in tools.calls if c.args.get("path") == "schemas/advertising.json"]
+        self.assertEqual([c.args["offset"] for c in pages], [0, 7000])
 
 
 class DiscoveryProtocolTests(unittest.TestCase):
+    def test_delivery_tracks_defaulted_continuation_without_rewriting_native_call(self):
+        tools, gateway = PublicDiscoveryTools(), DeliveryGateway(settings())
+        tools.files["schemas/advertising.json"] = b" " * 8000 + b"{}"
+        calls = [0]
+        def sdk(payload, *unused):
+            calls[0] += 1
+            if calls[0] == 1:
+                return response(name="classify_task", args=json.loads(PLAN))
+            if not tools.listed_src:
+                return list_src()
+            for path in REQUIRED:
+                if not tools.reads.complete(path):
+                    return read(path)
+            if not tools.reads.sampled:
+                return read("data/smoke.json")
+            return response(REVISED)
+        with patch.object(gateway, "_sdk_request", side_effect=sdk) as mocked:
+            summary = run_probe(gateway, tools=tools, emit=lambda _: None)
+        self.assertTrue(summary["protocol_ok"])
+        self.assertEqual(set(summary["full_results_delivered"]), set(REQUIRED))
+        self.assertEqual([c.args["offset"] for c in tools.calls
+                          if c.args.get("path") == "schemas/advertising.json"], [0, 7000])
+        for request in mocked.call_args_list:
+            for message in request.args[0]["messages"]:
+                if message.get("function_call", {}).get("name") == "read_file":
+                    self.assertEqual(set(message["function_call"]["arguments"]), {"path"})
+
+    def test_public_schema_fits_one_bounded_result(self):
+        from agent_core.runtime.reading import ReadTracker
+        from agent_core.runtime.runner import AgentRuntime
+        from contracts.types import ToolCall
+        tools = PublicDiscoveryTools()
+        call = ReadTracker().request(ToolCall("read_file", {"path": "schemas/advertising.json"}))
+        result = tools.call(call)
+        content = AgentRuntime(DeliveryGateway(settings()))._tool_content(result)
+        self.assertTrue(tools.reads.complete(call.args["path"]))
+        self.assertFalse(json.loads(content).get("truncated", False))
+        self.assertLessEqual(len(content.encode("utf-8")), 8192)
+
     def test_full_public_discovery_delivers_pages_and_never_mutates_or_gates(self):
         tools, gateway, logs = PublicDiscoveryTools(), DeliveryGateway(settings()), []
         calls = [0]

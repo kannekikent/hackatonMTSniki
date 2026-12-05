@@ -336,7 +336,7 @@ class B04ReadTests(unittest.TestCase):
     def test_multistep_pages_enforced_in_production_and_context_stays_bounded(self):
         tools = MemoryTools()
         tools.files["schemas/advertising.json"] = ' ' * 6000 + '{}'
-        replies = [response(PLAN), read("README.md"), read("schemas/advertising.json"),
+        replies = [response(PLAN), read("README.md"), read("schemas/advertising.json", limit=4096),
                    read("schemas/advertising.json", offset=4096), read("src/analyze.py"),
                    read("tests/test_analysis.py"), read("data/smoke.json", limit=7000), response(REVISED),
                    write(), *finish()]
@@ -352,7 +352,7 @@ class B04ReadTests(unittest.TestCase):
     def test_wrong_source_page_offset_returns_actionable_feedback_before_port(self):
         tools = MemoryTools()
         tools.files["schemas/advertising.json"] = ' ' * 6000 + '{}'
-        replies = [response(PLAN), read("README.md"), read("schemas/advertising.json"),
+        replies = [response(PLAN), read("README.md"), read("schemas/advertising.json", limit=4096),
                    read("schemas/advertising.json", offset=4095), read("schemas/advertising.json", offset=4096),
                    read("src/analyze.py"), read("tests/test_analysis.py"), read("data/smoke.json"),
                    response(REVISED), write(), *finish()]

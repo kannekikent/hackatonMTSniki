@@ -95,6 +95,8 @@ class DeliveryGateway(ModelGateway):
             # Use metadata from the actual capped port result, not the model's requested limit.
             args = {**args, "limit": 7000}
             result = ToolResult(value.get("ok") is True, value.get("text", ""), value.get("data", {}))
+            if result.data.get("pagination_source") == "runtime_prerequisite" and "offset" not in args:
+                args["offset"] = result.data.get("offset")
             self.delivered.observe(ToolCall("read_file", args), result, clipped=bool(value.get("truncated")))
             self.seen.add(index)
         return reply

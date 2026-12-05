@@ -215,6 +215,13 @@ class AgentRuntime:
                         if not workflow or str(error) != "root_cwd_required":
                             raise
                         result = workflow.before(call)
+                    defaulted_pagination = False
+                    if (guided_read and call.name == "read_file" and call.args.get("path") == guided_read["path"]
+                            and ("offset" not in call.args or "limit" not in call.args)):
+                        # Defaults belong to this controlled public research step.
+                        # Explicit arguments are never overwritten or silently repaired.
+                        call = ToolCall(call.name, {"offset": guided_read["offset"], "limit": guided_read["limit"], **call.args})
+                        defaulted_pagination = True
                     if result is None and workflow:
                         result = workflow.before(call)
                     if result is None and guided_read and (call.name != "read_file"
@@ -238,6 +245,8 @@ class AgentRuntime:
                                         {"name": call.name, "code": result.text.split(":", 1)[0]}))
                         diagnose(result.text.split(":", 1)[0], recoverable=True, tool_name=call.name)
                     stage = "tool_result"
+                    if defaulted_pagination:
+                        result = replace(result, data={**result.data, "pagination_source": "runtime_prerequisite"})
                     if workflow and call.name == "run_command" and result.ok and (
                             type(result.data.get("exit_code")) is not int or result.data["exit_code"] != 0):
                         result = ToolResult(False, "execution_not_verified: require a real zero exit_code from the trusted command tool.")

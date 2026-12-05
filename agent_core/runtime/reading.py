@@ -32,7 +32,7 @@ class ReadTracker:
                 raise AgentError("dataset_sample_budget_exceeded")
             args["limit"] = min(args.get("limit", 1024), 1024, 8192 - self.sample_bytes)
         else:
-            args["limit"] = min(args.get("limit", 4096), 4096)
+            args["limit"] = min(args.get("limit", 7000), 7000)
         return ToolCall(call.name, args)
 
     def observe(self, call, result, *, clipped=False):
