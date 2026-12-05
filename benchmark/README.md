@@ -1,6 +1,6 @@
-# Независимая оценка C02/C03
+# Независимая оценка C02–C05
 
-`dev-analytics-001` и ads-analytics — runnable. C03 добавляет runnable dev-etl-001 и task-bound c03-execution-v1; ML остаётся design_only. Общий интерфейс v1 сохранён:
+`dev-analytics-001` и ads-analytics — runnable. C03 добавляет dev-etl-001/c03-execution-v1; C04/C05 — dev-ml-001/c05-execution-v1 с раздельными train/predict projections. Все три dev задания runnable. Общий интерфейс v1 сохранён:
 
 ```python
 grade(task_id: str, candidate_dir: Path, evaluation_dir: Path) -> dict
@@ -19,7 +19,10 @@ CLI: единственный JSON в stdout, exit 0 = прошёл, 1 = не п
 
 - [Точные инструкции A/B и границы C02](../data_platform/docs/C02.md).
 - [C03: ETL inputs, repeat state и evidence](../data_platform/docs/C03.md).
+- [C04: рабочий ML-проект](../data_platform/docs/C04.md).
+- [C05: независимый ML gate и точный B protocol](docs/C05.md).
+- [15 final families, готовность и matched human-agent experiment](docs/FINAL_PROTOCOL.md).
 - [Общий протокол и финальная оценка](docs/EVALUATION.md).
 - [План 15 dev + 15 final](docs/TASK_PLAN.md).
 
-Grader, исходники платформы, policy, эталоны, execution receipts и evaluation_dir не копируются и не монтируются в agent workspace или в execution-контейнер. Набор final и его ответы не создаются в C02. Python-пакетов сверх стандартной библиотеки нет; lock: data_platform/dependencies.lock.json.
+Grader, исходники платформы, policy, эталоны, execution receipts и evaluation_dir не копируются и не монтируются в agent workspace или в execution-контейнер. Готовых исполняемых final задач сейчас 0/15: final_plan.json — план, не benchmark results. Python-пакетов сверх стандартной библиотеки нет; lock: data_platform/dependencies.lock.json.

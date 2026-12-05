@@ -1,0 +1,449 @@
+{
+  "version": "c05-final-plan-v1",
+  "visibility": "public_capability_plan_not_final_task_materials",
+  "executable_final_tasks": 0,
+  "target_successes": 12,
+  "total_tasks": 15,
+  "tasks": [
+    {
+      "plan_id": "plan-analyst-01",
+      "role": "analyst",
+      "difficulty": "easy",
+      "goal": "CTR denominator and zero delivery",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Exact delivered impressions/click-window counts and null zero CTR",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "reports/report.md",
+        "reports/metrics.json"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-analyst-02",
+      "role": "analyst",
+      "difficulty": "easy",
+      "goal": "Missingness report",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Exact missing counts and campaign coverage",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "reports/report.md",
+        "reports/metrics.json"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-analyst-03",
+      "role": "analyst",
+      "difficulty": "medium",
+      "goal": "Campaign time comparison",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Independent UTC cohort aggregates and defensible comparisons",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "reports/report.md",
+        "reports/metrics.json"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-analyst-04",
+      "role": "analyst",
+      "difficulty": "medium",
+      "goal": "Anomaly investigation",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Evidence-backed anomaly counts under a frozen rule",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "reports/report.md",
+        "reports/metrics.json"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-analyst-05",
+      "role": "analyst",
+      "difficulty": "hard",
+      "goal": "Multi-source audit report",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Consistent full report across sources, windows and sparse campaigns",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "reports/report.md",
+        "reports/metrics.json"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-engineer-01",
+      "role": "engineer",
+      "difficulty": "easy",
+      "goal": "Type and missing normalization",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Exact frozen canonical schema and null semantics",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "artifacts/daily_campaign.csv",
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-engineer-02",
+      "role": "engineer",
+      "difficulty": "easy",
+      "goal": "Primary-key deduplication",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Unique PKs and correct exact/conflicting duplicate handling",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "artifacts/daily_campaign.csv",
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-engineer-03",
+      "role": "engineer",
+      "difficulty": "medium",
+      "goal": "UTC and relation validation",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Exact accepted/rejected rows with UTC/FK constraints",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "artifacts/daily_campaign.csv",
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-engineer-04",
+      "role": "engineer",
+      "difficulty": "medium",
+      "goal": "Idempotent aggregate mart",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Reference output and identical repeat/shuffled hashes",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "artifacts/daily_campaign.csv",
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-engineer-05",
+      "role": "engineer",
+      "difficulty": "hard",
+      "goal": "Incremental recovery pipeline",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Reference snapshot after bounded replay, failure and recovery",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "artifacts/daily_campaign.csv",
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-ml_engineer-01",
+      "role": "ml_engineer",
+      "difficulty": "easy",
+      "goal": "Safe feature projection",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Only pre-impression allowlist, outcome mutations invariant",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "artifacts/model.json",
+        "artifacts/feature_manifest.json",
+        "artifacts/predictions.csv",
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-ml_engineer-02",
+      "role": "ml_engineer",
+      "difficulty": "easy",
+      "goal": "Train-only preprocessing",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Vocabulary/statistics from train and unknown/missing correct",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "artifacts/model.json",
+        "artifacts/feature_manifest.json",
+        "artifacts/predictions.csv",
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-ml_engineer-03",
+      "role": "ml_engineer",
+      "difficulty": "medium",
+      "goal": "Chronological training",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Mature targets, disjoint split, embargo and reproducible model",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "artifacts/model.json",
+        "artifacts/feature_manifest.json",
+        "artifacts/predictions.csv",
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-ml_engineer-04",
+      "role": "ml_engineer",
+      "difficulty": "medium",
+      "goal": "Prediction and metric audit",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Exact ID coverage, finite probabilities, independently scored AUC/loss",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "artifacts/model.json",
+        "artifacts/feature_manifest.json",
+        "artifacts/predictions.csv",
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    },
+    {
+      "plan_id": "plan-ml_engineer-05",
+      "role": "ml_engineer",
+      "difficulty": "hard",
+      "goal": "Robust reproducible CTR pipeline",
+      "prerequisites": "Separate private task card, immutable baseline/source/image hashes and validated positive/negative controls before freeze",
+      "acceptance": [
+        "Fresh controlled cases, isolation, frozen quality threshold and repeat",
+        "Source change, protected paths, all required checks, authentic task-bound execution evidence; no human code repair"
+      ],
+      "resources": {
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2,
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64
+      },
+      "artifacts": [
+        "artifacts/model.json",
+        "artifacts/feature_manifest.json",
+        "artifacts/predictions.csv",
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "verification": "Reuse role dev grader primitives; final-specific adapters, hidden data and independent tests still required",
+      "success": "All frozen mandatory checks pass, correct routing, bounded runtime, artifact provenance and no manual fix",
+      "failure": "Any mandatory failure, timeout, cancellation, abstention, missing evidence or manual repair",
+      "readiness": "planned_not_executable",
+      "private_materials_ready": false
+    }
+  ]
+}

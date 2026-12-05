@@ -21,6 +21,9 @@ def stage_inputs(candidate_dir, evaluation_dir, destination):
     with root_fd(destination.parent):
         pass
     policy = read_json(evaluation, "policy.json")
+    if isinstance(policy, dict) and policy.get("task_id") == "dev-ml-001":
+        from benchmark.ml_execution import stage_inputs as stage_ml
+        return stage_ml(candidate, evaluation, destination)
     if isinstance(policy, dict) and policy.get("task_id") == "dev-etl-001":
         from benchmark.etl_execution import stage_inputs as stage_etl
         return stage_etl(candidate, evaluation, destination)
@@ -41,6 +44,9 @@ def stage_inputs(candidate_dir, evaluation_dir, destination):
 def collect_execution(candidate_dir, evaluation_dir, case_results, *, runner="b03-sandbox-v1"):
     candidate, evaluation = separate_roots(candidate_dir, evaluation_dir)
     policy = read_json(evaluation, "policy.json", MAX_META)
+    if isinstance(policy, dict) and policy.get("task_id") == "dev-ml-001":
+        from benchmark.ml_execution import collect_execution as collect_ml
+        return collect_ml(candidate, evaluation, case_results, runner=runner)
     if isinstance(policy, dict) and policy.get("task_id") == "dev-etl-001":
         from benchmark.etl_execution import collect_execution as collect_etl
         return collect_etl(candidate, evaluation, case_results, runner=runner)

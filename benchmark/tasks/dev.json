@@ -90,11 +90,11 @@
     {
       "eval_id": "dev-ml-001",
       "phase": "dev",
-      "status": "design_only",
+      "status": "runnable",
       "expected_role": "ml_engineer",
       "task": {
         "title": "Устранить утечку из CTR-признаков",
-        "description": "Исправить подготовку признаков существующего baseline CTR: использовать только allowlist, временные train/validation/test с embargo 24 часа, train-only preprocessing. Сохранить прогнозы и сравнить ROC-AUC/log loss с baseline.",
+        "description": "Исправить fit scope и missing/unknown в существующей CPU logistic regression: train-only vocabulary, согласованные признаки и временные интервалы с embargo 24h. Сохранить фиксированный оптимизатор, безопасный JSON model, прогнозы, сравнение validation ROC-AUC/log loss с constant и воспроизводимый отчёт.",
         "project_id": "ads-ml",
         "allowed_paths": [
           "src/",
@@ -111,24 +111,24 @@
       "initial_state": {
         "template_spec": "data_platform/projects/ads-ml/project.json",
         "fixture": "data_platform/fixtures/smoke.json",
-        "baseline_stage": "C03",
-        "description": "C03: existing baseline feature builder wrongly includes synthetic clicked_24h in a dev-only training view and fits encoder before split. Test labels are NOT supplied. Repair target is features.py.",
-        "input_variant": "C03 derives chronological CSV feature/label views from smoke.json; train dev contamination is a deliberate task defect, not part of C01 valid fixture. No smoke metric is used as a final performance threshold."
+        "baseline_stage": "C04",
+        "description": "Runnable CPU logistic model; encoder wrongly fits train+validation and maps missing publisher_category to news. Repair preprocessing, preserve frozen optimizer and split.",
+        "input_variant": "Canonical advertising 1.0 -> chronological feature/label CSV; only evaluator sees test labels. Default demo 30000 impressions; no post-outcome features exported."
       },
       "expected_artifacts": [
-        "artifacts/predictions.csv",
+        "artifacts/model.json",
         "artifacts/feature_manifest.json",
-        "reports/report.md",
-        "reports/metrics.json"
+        "artifacts/predictions.csv",
+        "reports/metrics.json",
+        "reports/report.md"
       ],
       "verification": {
         "method": "Trusted schema/provenance checks plus isolated retraining; predictions graded against evaluator-owned labels",
         "checks": [
-          "Declared and actually consumed features match ctr_policy allowlist",
-          "Mutation of post-impression fields cannot change features",
-          "Preprocessor fit IDs subset of train; heldout never used in fitting",
-          "Independent AUC/log loss and prediction coverage; compare to freshly recomputed train-prevalence constant",
-          "Smoke quality gate: log loss <= constant + 1e-12; AUC reported, not thresholded on 20 rows"
+          "Exact train-only vocabulary and independently reconstructed fixed logistic state; no prohibited predictors",
+          "Independent ROC-AUC/log loss from evaluator-owned labels and exact prediction ID coverage",
+          "Primary/repeat/variant and isolation controls; trusted sandbox evidence required by C05",
+          "Demo (>=6000 impressions): log loss strictly improves train-prevalence constant; AUC >= 0.5; smoke quality not thresholded"
         ]
       }
     }

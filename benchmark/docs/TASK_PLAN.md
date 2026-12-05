@@ -1,6 +1,6 @@
 # Публичная отладка и закрытый контроль
 
-В `tasks/dev.json` ровно три задания C01, по одному для каждой роли. Каждое имеет eval ID, Task-поля, начальное состояние с конкретным дефектом/входом, allowed paths, acceptance, artifacts и независимый способ проверки. В C02 dev-analytics-001 runnable: baseline и минимальный независимый grader реализованы. C03 добавляет runnable dev-etl-001; ML остаётся design_only до отдельного C04. Точный execution/proof протокол: [C02](../../data_platform/docs/C02.md). `specs.runtime_task` проецирует только общий Task v1; runtime UUID задаёт B, ожидаемая роль не является подсказкой router.
+В `tasks/dev.json` ровно три задания C01, по одному для каждой роли. Каждое имеет eval ID, Task-поля, начальное состояние с конкретным дефектом/входом, allowed paths, acceptance, artifacts и независимый способ проверки. В C02 dev-analytics-001 runnable: baseline и минимальный независимый grader реализованы. C03 добавляет runnable dev-etl-001; C04/C05 добавляют runnable dev-ml-001 и независимый ML gate. Точный execution/proof протокол: [C02](../../data_platform/docs/C02.md). `specs.runtime_task` проецирует только общий Task v1; runtime UUID задаёт B, ожидаемая роль не является подсказкой router.
 
 | Открытый ID | Проект | Задача | Результат |
 |---|---|---|---|
@@ -46,4 +46,4 @@ Human baseline: тот же initial SHA, постановка, данные, к�
 
 Dev и final разделены данными, дефектами и формулировками, а не только сменой seed. C хранит закрытый manifest, tests/answers/labels, фиксирует публичное hash commitment до tuning. После dev исправлений freeze до первого final; после feedback final не превращается в новый независимый набор. Candidate видит только task inputs, никогда grader/reference/evaluation_dir. Реальный task-level evidence требует B03; unit data fixtures с fixture_mode=1 не являются агентными экспериментами.
 
-ML: в C03 сохранён фундамент C01/C02 (manifest, allowlist, временные границы/embargo, план dev-ml-001), но runnable training, train-only preprocessing implementation и измеренные метрики требуют отдельного существенного изменения. Предложение координатору — отдельный C04 после ETL, без смешения нового ML-кода с C03.
+Актуальный ML execution протокол: [C05](C05.md). План всех 15 семей и статус каждой: [FINAL_PROTOCOL](FINAL_PROTOCOL.md), [final_plan.json](../final_plan.json). Текстовые final планы не являются исполняемыми контрольными заданиями.
