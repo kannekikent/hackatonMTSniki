@@ -143,8 +143,9 @@ class Queue:
             row = self._lock_active(job)
             if row["cancel_requested_at"] is not None:
                 self._finish(row, Status.CANCELLED, "cancel_requested")
-            else:
-                self._finish(row, Status.FAILED, code)
+                return Status.CANCELLED
+            self._finish(row, Status.FAILED, code)
+            return Status.FAILED
 
     def _finish(self, row, target: Status, code: str):
         self._task_status(row["task_id"], Status(row["status"]), target)
