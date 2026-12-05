@@ -47,8 +47,18 @@ class AnalystWorkflow:
     def needs_plan(self):
         return self.discovered() and not self.planned
 
+    def next_read(self):
+        """Only public prerequisites, never a solution or private expected data."""
+        for path in self.missing_reads():
+            entry = self.reads.files.get(path)
+            return {"path": path, "offset": entry.next_offset if entry else 0, "limit": 4096}
+        if "data/smoke.json" not in self.reads.sampled:
+            return {"path": "data/smoke.json", "offset": 0, "limit": 1024}
+        return None
+
     def feedback(self):
         return {"missing_full_reads": self.missing_reads(),
+                "next_read": self.next_read(),
                 "input_structure_sample_required": "data/smoke.json" not in self.reads.sampled,
                 "input_prefix_min_bytes": 512, "input_sample_budget_bytes": 8192,
                 "implementation_plan_required": not self.planned,

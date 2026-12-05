@@ -188,6 +188,29 @@ class RuntimeProtocolTests(unittest.TestCase):
         self.assertEqual(gate.calls, 0)
         self.assertNotIn(SECRET, repr(events))
 
+    def test_guided_discovery_rejects_a_repeat_of_another_file(self):
+        outcome, tools, _, sdk, events = self.execute([response(PLAN), list_src(), read("src/analyze.py"),
+            *discovery()[1:], write(), *finish()])
+        self.assertTrue(outcome.succeeded)
+        reads = [c for c in tools.calls if c.name == "read_file"]
+        self.assertEqual(reads[0].args["path"], "README.md")
+        self.assertEqual(sdk.call_args_list[2].args[0]["function_call"], {"name": "read_file"})
+        self.assertTrue(any(e.data.get("runtime", {}).get("code") == "discovery_step_required" for e in events))
+        self.assert_native_history(sdk)
+
+    def test_guided_discovery_uses_the_actual_next_byte_offset(self):
+        tools = MemoryTools()
+        tools.files["schemas/advertising.json"] = " " * 6000 + "{}"
+        replies = [response(PLAN), list_src(), read("README.md"), read("schemas/advertising.json"),
+                   read("schemas/advertising.json", offset=4096), read("src/analyze.py"),
+                   read("tests/test_analysis.py"), read("data/smoke.json"), response(REVISED), write(), *finish()]
+        outcome, _, _, sdk, _ = self.execute(replies, tools=tools)
+        self.assertTrue(outcome.succeeded)
+        page_payload = sdk.call_args_list[4].args[0]
+        self.assertEqual(page_payload["function_call"], {"name": "read_file"})
+        self.assertIn('"offset": 4096', page_payload["messages"][-1]["content"])
+        self.assert_native_history(sdk)
+
 
 class DiscoveryProtocolTests(unittest.TestCase):
     def test_full_public_discovery_delivers_pages_and_never_mutates_or_gates(self):

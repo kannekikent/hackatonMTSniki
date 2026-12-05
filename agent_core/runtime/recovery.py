@@ -3,7 +3,7 @@
 DECODE_ERRORS = frozenset({"empty_model_response", "invalid_model_response", "invalid_tool_arguments"})
 TOOL_ERRORS = frozenset({"unknown_tool", "invalid_tool_arguments", "invalid_tool_path", "protected_tool_path",
                          "write_outside_allowed_paths", "tool_arguments_limit_exceeded", "read_only_tool_not_allowed",
-                         "tool_not_available"})
+                         "tool_not_available", "discovery_step_required"})
 SAFE_CODES = DECODE_ERRORS | TOOL_ERRORS | frozenset({
     "runtime_error", "initialization_failed", "invalid_budget", "invalid_repair_budget", "cancelled",
     "cancellation_check_failed", "event_sink_failed", "timeout", "max_calls_exceeded", "role_not_implemented",
@@ -33,6 +33,8 @@ def safe_code(value):
 
 
 def correction_hint(code):
+    if code == "discovery_step_required":
+        return "Follow the current next_read prerequisite exactly: read_file path and byte offset. Do not reread another completed file or skip pages."
     if code in {"unknown_tool", "tool_not_available", "read_only_tool_not_allowed"}:
         return "research_required: use only the currently supplied function names. During research use list_files, search_docs, read_file; never classify_task or a made-up tool."
     if code in {"invalid_tool_path", "protected_tool_path", "write_outside_allowed_paths"}:
