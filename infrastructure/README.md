@@ -299,3 +299,55 @@ task/project/inputs/exit/output для шести случаев. Публика
 результата доступны `daily_campaign.csv`, `metrics.json`, `report.md`,
 `changes.diff` и `grader.json`. Пароли и evaluation_dir не монтируются.
 Инфраструктурный прогон без модели и запуск реального A04 фиксируются отдельно.
+
+## B06 · прогноз CTR (C05)
+
+Запустите локальный Compose и настройте окружение доверенного worker по B03.
+Сначала зарегистрируйте C04 baseline. По умолчанию используется
+синтетический набор на 30 000 показов. Для другого набора передайте
+`--dataset /absolute/path/to/dataset.json`. Каталог `B03_STATE` храните
+вне репозитория и в домашней директории оператора с правами `0700`.
+
+```sh
+PYTHONPATH="$PWD" uv run --directory backend --frozen python -m worker \
+  --register --project ads-ml --state-dir "$B03_STATE"
+curl -fsS http://127.0.0.1:5173/api/v1/projects
+```
+
+В интерфейсе выберите «Рекламный ML · прогноз CTR». Укажите задачу
+`dev-ml-001` с запросом исправить обучение CTR и получить воспроизводимый
+прогноз. Для автономного исполнения нужен доверенный checkout Agent Core
+с реализованным профилем A05 и поддержкой URL провайдера. Передайте
+`GIGACHAT_CREDENTIALS` через локальное защищённое окружение, а параметры
+модели задайте в той же оболочке.
+
+```sh
+export GIGACHAT_MODEL=GigaChat-3-Ultra
+export GIGACHAT_BASE_URL=https://api.giga.chat/v1
+PYTHONPATH="$PWD" uv run --directory backend --frozen python -m worker \
+  --real --project ads-ml --state-dir "$B03_STATE"
+```
+
+Worker проверяет профиль перед claim. B06 передаёт переменные доверенному
+процессу Agent Core. Сетевой клиент и обработка URL остаются в Agent Core.
+
+ToolPort принимает публичные команды из [C05](../benchmark/docs/C05.md).
+
+```sh
+python -I -B src/train.py --data-dir data --output-dir artifacts --report-dir reports
+python -I -B src/predict.py --model artifacts/model.json --features data/test_features.csv --output artifacts/predictions.csv
+```
+
+Gate выполняет в отдельных контейнерах train и predict для primary, repeat,
+variant (6000), validation_shift, inference_shift, empty и single_class.
+`repeat` начинает с чистого состояния и проверяет воспроизводимость.
+Train получает train/validation CSV. Predict получает test features и
+проверенную JSON-модель от остановленного train. Бюджет на контейнер —
+1 CPU, 512 MiB, 64 PID. Время исполнения ограничено 120 с для train и 30 с
+для predict. Запуски используют отдельные выходы и изолированные проекции.
+
+После независимой проверки доступны Git-коммит, `changes.diff`, `grader.json`,
+`model.json`, `feature_manifest.json`, `predictions.csv`, `metrics.json` и
+`report.md`. В `grader.json` отдельно указаны канонический digest платформы,
+C05 snapshot digest и SHA политики, модели и артефактов. Из интерфейса
+проверенный результат можно принять или отклонить.

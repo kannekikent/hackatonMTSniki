@@ -26,6 +26,18 @@ OPTIONS = (
     "--log-driver", "none", "--entrypoint", "python",
     "--env", "PYTHONDONTWRITEBYTECODE=1", "--label", CONTROL_LABEL,
 )
+ML_ARGV = {
+    "train": ("python", "-I", "-B", "src/train.py", "--data-dir", "/inputs",
+              "--output-dir", "/outputs/artifacts", "--report-dir", "/outputs/reports"),
+    "predict": ("python", "-I", "-B", "src/predict.py", "--model", "/model/model.json",
+                "--features", "/inputs/test_features.csv", "--output", "/outputs/predictions.csv"),
+}
+ML_TIMEOUT = {"train": 120, "predict": 30}
+ML_FILES = {
+    "train": {"artifacts/model.json": 512 * 1024, "artifacts/feature_manifest.json": 512 * 1024,
+              "reports/metrics.json": 512 * 1024, "reports/report.md": 1024 * 1024},
+    "predict": {"predictions.csv": 2 * 1024 * 1024},
+}
 OUTPUT_FILES = {"metrics.json": 256 * 1024, "report.md": 1024 * 1024}
 ETL_FILES = {"artifacts/daily_campaign.csv": 2 * 1024 * 1024,
              "reports/metrics.json": OUTPUT_FILES["metrics.json"],
@@ -53,20 +65,25 @@ import base64, json, os, stat, sys
 from contextlib import ExitStack
 
 limits = json.loads(sys.argv[1])
-directories = {name.split('/')[0] for name in limits}
+directories = {name.split('/')[0] for name in limits if '/' in name}
+root_files = {name for name in limits if '/' not in name}
 result = {}
 with ExitStack() as stack:
     root = os.open('/outputs', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     stack.callback(os.close, root)
-    if set(os.listdir(root)) != directories:
+    if set(os.listdir(root)) != directories | root_files:
         raise ValueError('unexpected output directory')
+    parents = {'': root}
     for folder in directories:
         parent = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
         stack.callback(os.close, parent)
-        files = {path.split('/')[1]: limit for path, limit in limits.items() if path.startswith(folder + '/')}
-        if set(os.listdir(parent)) != files.keys():
+        parents[folder + '/'] = parent
+        if set(os.listdir(parent)) != {name.removeprefix(folder + '/') for name in limits
+                                      if name.startswith(folder + '/')}:
             raise ValueError('unexpected output file')
-        for name, limit in files.items():
+    for path, limit in limits.items():
+            folder, _, name = path.rpartition('/')
+            parent = parents[folder + '/' if folder else '']
             fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
             with os.fdopen(fd, 'rb') as stream:
                 info = os.fstat(stream.fileno())
@@ -75,7 +92,7 @@ with ExitStack() as stack:
                 data = stream.read(limit + 1)
                 if len(data) > limit:
                     raise ValueError('output file too large')
-                result[folder + '/' + name] = base64.b64encode(data).decode('ascii')
+                result[path] = base64.b64encode(data).decode('ascii')
 print(json.dumps(result))
 """
 
@@ -198,19 +215,24 @@ class DockerSandbox:
             finally:
                 self.remove("volume", volume)
 
-    def _execute(self, candidate, argv, mounts, deadline, guard):
+    def _execute(self, candidate, argv, mounts, deadline, guard, *, audit=None):
         if not argv or argv[0] != "python":
             raise SandboxError("python_only")
         name = "mts-b03-" + uuid4().hex
         try:
-            self.checked("create", "--pull", "never", "--name", name, *OPTIONS,
+            container = self.checked("create", "--pull", "never", "--name", name, *OPTIONS,
                          "--mount", bind(candidate, "/candidate"), *mounts,
                          "--label", self.owner, "--workdir", "/candidate", IMAGE, *argv[1:], guard=guard)
+            started = time.monotonic()
             code, out = self.call("start", "-a", name, timeout=deadline, limit=16 * 1024, guard=guard)
             state = self.checked("inspect", "--format", "{{.State.Status}} {{.State.ExitCode}}",
                                  name, guard=guard).decode().split()
             if state != ["exited", str(code)]:
                 raise SandboxError("unverified_container_exit")
+            if audit is not None:
+                audit.update(container_id=container.decode().strip(), image=IMAGE, exit_code=code,
+                             elapsed_s=round(time.monotonic() - started, 3), timeout_s=deadline,
+                             cpu=1, memory_mib=512, pids_limit=64)
             return code, out.decode("utf-8", errors="replace")
         finally:
             # Remove the entire candidate cgroup even if attach timed out or the owner was cancelled.
@@ -262,3 +284,18 @@ class DockerSandbox:
         else:
             files = {}
         return Execution(code, out, files)
+
+    def execute_ml(self, runtime, argv, *, phase, deadline=None, guard=noop, audit=None):
+        if phase not in ML_ARGV or tuple(argv) != ML_ARGV[phase]:
+            raise SandboxError("invalid_ml_phase")
+        if (runtime / "model").exists() != (phase == "predict"):
+            raise SandboxError("invalid_model_mount")
+        mounts = ["--mount", bind(runtime / "inputs", "/inputs")]
+        if phase == "predict":
+            mounts.extend(("--mount", bind(runtime / "model", "/model")))
+        timeout = min(deadline, ML_TIMEOUT[phase]) if deadline is not None else ML_TIMEOUT[phase]
+        with self.output_volume(guard) as (keeper, mount):
+            code, text = self._execute(runtime, argv, (*mounts, "--mount", mount), timeout, guard, audit=audit)
+            files = self._read_output(keeper, READ_ETL_OUTPUTS, ML_FILES[phase],
+                                      limit=4 * 1024 * 1024, guard=guard) if code == 0 else {}
+            return Execution(code, text, files)
