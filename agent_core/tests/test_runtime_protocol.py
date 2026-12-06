@@ -157,10 +157,10 @@ class RuntimeProtocolTests(unittest.TestCase):
     def test_failed_trusted_tool_result_still_has_matching_native_pair(self):
         tools = MemoryTools()
         tools.fail_once.add("analyze")
-        outcome, _, _, sdk, _ = self.execute([*discovery(), write(), command(), write(SOURCE + '# fixed\n'), *finish()], tools=tools)
+        outcome, _, _, sdk, _ = self.execute([*discovery(), write(), write(SOURCE + '# fixed\n'), *finish()], tools=tools)
         self.assertTrue(outcome.succeeded)
         self.assert_native_history(sdk)
-        self.assertTrue(any(m.get("role") == "function" and json.loads(m["content"]).get("ok") is False
+        self.assertTrue(any(m.get("role") == "user" and "Runtime public verification" in m.get("content", "") and '"ok": false' in m["content"]
                             for c in sdk.call_args_list for m in c.args[0]["messages"]))
 
     def test_diagnostics_have_only_safe_code_stage_and_no_exception_body(self):

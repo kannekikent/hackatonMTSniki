@@ -138,3 +138,14 @@ AgentOutcome.error. Старый B может отобразить их как a
 0 corrections. product_e2e=false, AgentOutcome.succeeded=false. План в этом
 прогоне был общим, это ограничение нужно учитывать в настоящем E2E.
 Полные критерии gate/candidate/publishing выше остаются обязательными.
+
+
+## Повтор после A03-EXECUTION-FIX
+
+Использовать новый SHA PR24, актуальный main с B04/B05 и пересобранный worker.
+Задать Ultra/base URL по README, без monkeypatch. max_calls30/timeout1200/max_repairs2.
+Проверить автоматические команды после source write, обязательный repair при public
+failure, отсутствие baseline execution после rejected source. Тест COORD-11 минимальных
+impressions остаётся публичным: модель должна исправить собственный код, готовое решение
+A не предоставляет. Требования independent gate, receipt/digest, artifacts, candidate
+commit, execution_verified1/fixture_mode0 и publishing остаются обязательными.

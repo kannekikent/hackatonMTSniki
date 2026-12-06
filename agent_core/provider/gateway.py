@@ -66,7 +66,7 @@ class ModelGateway:
         if self._client is None:
             self._client = GigaChat(
                 credentials=self.settings.credentials, scope="GIGACHAT_API_PERS",
-                base_url="https://gigachat.devices.sberbank.ru/api/v1",
+                base_url=self.settings.base_url,
                 auth_url="https://ngw.devices.sberbank.ru:9443/api/v2/oauth",
                 verify_ssl_certs=True, ca_bundle_file=self.settings.ca_bundle_file,
                 timeout=timeout_s, max_retries=0,

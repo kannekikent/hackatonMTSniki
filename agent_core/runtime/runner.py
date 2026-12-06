@@ -15,6 +15,7 @@ from .tools import FUNCTIONS, validate_call
 from .feedback import repair_feedback
 from .reading import ReadTracker
 from .recovery import DECODE_ERRORS, TOOL_ERRORS, safe_code, correction_hint
+from .execution import ExecutionController
 from agent_core.agents.analyst.workflow import AnalystWorkflow, PLAN_FUNCTION, PLAN_SCHEMA
 from agent_core.agents.profiles import project_profile
 from agent_core.agents.routing import classify, ROUTING_FUNCTION, ROUTING_FUNCTIONS
@@ -43,6 +44,7 @@ class AgentRuntime:
         stage, phase = "initialization", "initialization"
         reads = ReadTracker()
         workflow = self._workflow(context, reads)
+        execution = ExecutionController(workflow) if workflow and not self.read_only else None
 
         def safe_emit(event):
             try:
@@ -142,6 +144,8 @@ class AgentRuntime:
                     else:
                         messages[0]["content"] = read_only_instructions + "\nRuntime prerequisites: " + json.dumps(workflow.feedback())
                     if workflow.needs_plan():
+                        if execution:
+                            execution.remember_baseline()
                         stage, phase = "implementation_plan", "planning"
                         messages.append({"role": "user", "content":
                             'Research is complete. Call submit_implementation_plan with steps: a concrete implementation '
@@ -182,13 +186,42 @@ class AgentRuntime:
                         canonical_plan = {"role": "assistant", "content": json.dumps({"steps": steps}, ensure_ascii=False)}
                         messages.extend([canonical_plan, {"role": "user", "content":
                             "Implement this plan. Use only inspected modules or the standard library. "
-                            'Run the analyzer and public tests with cwd=".", then read both report artifacts.'}])
+                            'The runtime runs the public commands and reads artifacts after each source change. '
+                            'Do not choose commands or replace code with a report.'}])
+                        continue
+                if execution:
+                    automatic = execution.next_call()
+                    if automatic is not None:
+                        stage = "tool_dispatch"
+                        rejection = workflow.before(automatic)
+                        result = rejection if rejection is not None else self._tool(
+                            automatic, context, tools, budget, safe_emit)
+                        if automatic.name == "run_command" and result.ok and (
+                                type(result.data.get("exit_code")) is not int or result.data["exit_code"] != 0):
+                            result = ToolResult(False, "execution_not_verified", {"error": "execution_not_verified"})
+                        content = self._tool_content(result)
+                        reads.observe(automatic, result, clipped=bool(json.loads(content).get("truncated")))
+                        workflow.observe(automatic, result)
+                        messages.append({"role": "user", "content": "Runtime public verification "
+                                         + json.dumps(automatic.args) + ": " + content})
+                        if not result.ok:
+                            code = safe_code(result.data.get("error", "command_failed"))
+                            if repairs + corrections >= max_repairs:
+                                raise AgentError(code)
+                            corrections += 1
+                            diagnose(code, recoverable=True, tool_name=automatic.name)
+                            safe_emit(Event(EventKind.REPAIR, "Public verification requires source repair",
+                                            {"attempt": repairs + corrections}))
+                            messages.append({"role": "user", "content": execution.failure(automatic, result)})
                         continue
                 active_functions = functions
                 if workflow and not workflow.planned:
                     active_functions = [f for f in functions if f["name"] in ("read_file", "list_files", "search_docs")]
+                elif execution:
+                    active_functions = [f for f in functions if f["name"] != "run_command"]
                 guided_read = workflow.next_read() if workflow and not workflow.planned and discovery_started else None
                 if guided_read:
+                    messages[:] = [m for m in messages if not (m.get("role") == "user" and m.get("content", "").startswith("Next mandatory research page,"))]
                     messages.append({"role": "user", "content":
                         "Next mandatory research page, before any final answer: invoke read_file with "
                         + json.dumps(guided_read) + ". These are public project prerequisites. Do not change the path/offset."})
@@ -210,6 +243,17 @@ class AgentRuntime:
                     call = reply.call
                     result = None
                     dispatched = False
+                    if execution and call.name == "write_file" and isinstance(call.args.get("content"), str):
+                        if call.args.get("path") in workflow.source_paths:
+                            raw = call.args.get("content", "").encode("utf-8")
+                            if raw in (execution.baseline_sources.get(call.args["path"]), execution.failed_sources.get(call.args["path"])):
+                                if correct("incomplete_python_source", messages, active_functions, call.name):
+                                    continue
+                                raise AgentError("incomplete_python_source")
+                        elif execution.repair_required:
+                            if correct("incomplete_python_source", messages, active_functions, call.name):
+                                continue
+                            raise AgentError("incomplete_python_source")
                     try:
                         call = validate_call(call, context.task.allowed_paths, budget.check(tools.cancelled))
                         if workflow and call.name not in {f["name"] for f in active_functions}:
@@ -260,6 +304,16 @@ class AgentRuntime:
                     reads.observe(call, result, clipped=bool(json.loads(content).get("truncated")))
                     if workflow:
                         workflow.observe(call, result)
+                        if execution and call.name == "write_file" and call.args.get("path") in workflow.source_paths:
+                            if result.ok:
+                                execution.repair_required = False
+                            else:
+                                code = safe_code(result.data.get("error", result.text.split(":", 1)[0]))
+                                if repairs + corrections >= max_repairs:
+                                    raise AgentError(code)
+                                corrections += 1
+                                messages.append({"role": "user", "content": execution.failure(call, result)})
+                                safe_emit(Event(EventKind.REPAIR, "Source repair required", {"attempt": repairs + corrections}))
                         if result.ok:
                             discovery_started = True
                     if dispatched and not result.ok:
@@ -282,7 +336,7 @@ class AgentRuntime:
                 if self.read_only and not workflow:
                     safe_emit(Event(EventKind.STATUS, "Read-only diagnostic completed"))
                     return AgentOutcome(False, role, metrics=budget.metrics(), error="diagnostic_complete")
-                if workflow and not workflow.ready():
+                if workflow and (not workflow.ready() or (execution and execution.repair_required)):
                     workflow.blocked_finals += 1
                     if workflow.blocked_finals >= 2:
                         raise AgentError("analyst_prerequisites_not_met")
@@ -320,6 +374,10 @@ class AgentRuntime:
                 repairs += 1
                 if workflow:
                     workflow.gate_failed()
+                    if execution:
+                        execution.repair_required = True
+                        execution.failed_source = execution.source()
+                        execution.failed_sources = {p: execution.source(p) for p in workflow.source_paths}
                 safe_emit(Event(EventKind.REPAIR, "Bounded repair requested", {"attempt": repairs}))
                 messages.extend([
                     reply.message,

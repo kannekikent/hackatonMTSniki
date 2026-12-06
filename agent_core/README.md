@@ -238,3 +238,13 @@ function GigaChat с одним ограниченным повтором. По�
 может получить ограниченную коррекцию в прежнем budget, с безопасными code/stage.
 Полный read-only protocol probe исследует все обязательные файлы и планирование.
 Формат сообщений, диагностика для B и запуск — [RUNTIME_PROTOCOL.md](RUNTIME_PROTOCOL.md).
+
+
+## Основная модель после COORD-11
+
+Для доверенного worker задайте GIGACHAT_MODEL=GigaChat-3-Ultra и
+GIGACHAT_BASE_URL=https://api.giga.chat/v1. Optional GIGACHAT_BASE_URL передаётся
+непосредственно официальному SDK 0.2.4; по умолчанию остаётся прежний
+https://gigachat.devices.sberbank.ru/api/v1. Разрешён HTTPS без credentials/query.
+OAuth endpoint, TLS verification, CA, secret redaction и фактический usage сохранены.
+B должен передать переменную только доверенному model process. Для Sandbox не нужна.

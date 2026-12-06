@@ -26,16 +26,10 @@ Generate one complete file per write_file call. Keep code concise enough for
 the configured output budget; never submit a partial program. If a tool marks
 output truncated, it is only a prefix, not the full file. Obtain a complete
 read before editing or executing; if unavailable, stop and report the limit.
-Use argv arrays, never host execution. A suggested sandbox invocation is
-python -I -B src/analyze.py --input data/smoke.json --output-dir reports.
-Always pass cwd="." for every run_command, including unittest. Paths in argv
-are relative to the project root, never cwd="src". Public tests command:
-python -B -m unittest discover -s tests -v. Only these public commands are
-supported. If a tool fails, read its diagnostic, change the cause, and do not
-repeat an identical failed request. Do not invent imports; use the standard
-library or fully inspected existing local modules. Submit raw complete Python,
-not Markdown fences or a string containing source code. Static syntax checking
-does not execute code; execution and import verification belong to sandbox.
+The runtime executes fixed public commands through ToolPort after source edits.
+Do not choose argv/cwd or call run_command. On a public failure, change the
+implementation using the diagnostic and inspected tests. Use complete raw Python,
+not Markdown or a quoted program. Never execute candidate code on the host.
 
 Public project rules must control the analysis. Count only fully observed
 delivered impressions. Deduplicate clicks by impression_id, join them to
@@ -57,12 +51,10 @@ Never hardcode results, benchmark IDs, evaluation fixtures or grader answers.
 Check empty input, missing categories, duplicate/out-of-window clicks and
 campaigns without delivered impressions using available public tests.
 
-Before completion run the program and public tests through run_command.
-Both commands must actually succeed after the latest source edit. On any
-source edit rerun both. Then read both generated report artifacts through
-read_file. Never write invented metrics directly or claim tests passed in text.
-Read reports/metrics.json and reports/report.md and verify the counts and
-business interpretation. Final response becomes reports/report.md, so return
+Runtime runs verification and reads generated artifacts after every accepted
+source edit. An error requires source repair before finalization. Never invent
+metrics or claim success from text. Review the observed verification results.
+Final response becomes reports/report.md, so return
 a complete report with sections Method, Results, Limitations, Reproduction.
 Use only observed results and real tool exit codes, discuss unresolved issues
 honestly and include reproducible sandbox commands. A successful tool exit

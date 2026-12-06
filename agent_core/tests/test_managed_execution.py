@@ -1,0 +1,94 @@
+"""Managed execution tests. SDK and command results are offline fixtures."""
+import json
+import unittest
+from unittest.mock import patch
+from agent_core.provider import GatewaySettings
+from agent_core.runtime.budget import AgentError
+from agent_core.tests import test_coord07 as fixtures
+from agent_core.tests.test_coord07 import MemoryTools, discovery, write, SOURCE
+from agent_core.tests.runtime_support import response
+
+
+class ManagedExecutionTests(unittest.TestCase):
+    def execute(self, replies, **kw):
+        return fixtures.Coord07Tests().execute(replies, **kw)
+
+    def test_automatic_commands_need_no_model_guesses(self):
+        outcome, tools, gate, sdk, _ = self.execute([*discovery(), write(), response("Report")])
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(gate.calls, 1)
+        commands = [c for c in tools.calls if c.name == "run_command"]
+        self.assertEqual(len(commands), 2)
+        self.assertTrue(all(c.args["cwd"] == "." for c in commands))
+        self.assertEqual(sdk.call_count, 9)
+
+    def test_invalid_python_requires_repair(self):
+        outcome, tools, _, sdk, events = self.execute([
+            *discovery(), write("def analyze(\n"), write(), response("Report")])
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(outcome.metrics["corrections"], 1)
+        payload = json.dumps(sdk.call_args_list[8].args[0])
+        self.assertIn("source_context", payload)
+        self.assertIn("public_test_context", payload)
+        self.assertEqual(sum(c.name == "write_file" and c.args["path"].startswith("src/") for c in tools.calls), 1)
+        self.assertTrue(any(e.kind == "repair" for e in events))
+
+    def test_public_tests_failure_reruns_both_after_repair(self):
+        tools = MemoryTools()
+        tools.fail_once.add("tests")
+        outcome, tools, _, _, _ = self.execute([
+            *discovery(), write(), write(SOURCE + "# repaired\n"), response("Report")], tools=tools)
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(outcome.metrics["corrections"], 1)
+        self.assertEqual(sum(c.name == "run_command" for c in tools.calls), 4)
+
+    def test_unchanged_failed_candidate_is_never_rerun(self):
+        tools = MemoryTools()
+        tools.always_fail.add("tests")
+        outcome, tools, gate, _, _ = self.execute([
+            *discovery(), write(), write(), write(), response("Report")], tools=tools)
+        self.assertFalse(outcome.succeeded)
+        self.assertEqual(gate.calls, 0)
+        self.assertEqual(sum(c.name == "run_command" for c in tools.calls), 2)
+
+    def test_baseline_rewrite_is_not_implementation(self):
+        outcome, tools, gate, _, _ = self.execute([*discovery(), write(SOURCE), response("Done"), response("Done")])
+        self.assertFalse(outcome.succeeded)
+        self.assertEqual(gate.calls, 0)
+        self.assertFalse(any(c.name == "run_command" for c in tools.calls))
+
+    def test_no_report_substitution_during_repair(self):
+        report = response(name="write_file", args={"path": "reports/report.md", "content": "Passed"})
+        outcome, tools, gate, _, _ = self.execute([*discovery(), write("def analyze("), report, report])
+        self.assertFalse(outcome.succeeded)
+        self.assertEqual(gate.calls, 0)
+        self.assertFalse(any(c.name == "write_file" for c in tools.calls))
+
+    def test_public_failures_exhaust_shared_budget(self):
+        tools = MemoryTools()
+        tools.always_fail.add("tests")
+        outcome, tools, gate, _, _ = self.execute([
+            *discovery(), write(), write(SOURCE + "# r1\n"), write(SOURCE + "# r2\n")], tools=tools)
+        self.assertFalse(outcome.succeeded)
+        self.assertEqual(outcome.error, "command_failed")
+        self.assertEqual(outcome.metrics["corrections"], 2)
+        self.assertEqual(gate.calls, 0)
+        self.assertEqual(sum(c.name == "run_command" for c in tools.calls), 6)
+
+    def test_zero_repairs_stops_at_syntax_error(self):
+        outcome, _, gate, _, _ = self.execute([*discovery(), write("def analyze(")], repairs=0)
+        self.assertEqual(outcome.error, "invalid_python_syntax")
+        self.assertEqual(gate.calls, 0)
+
+    def test_endpoint_env_and_default(self):
+        with patch.dict("os.environ", {"GIGACHAT_CREDENTIALS": "offline", "GIGACHAT_MODEL": "GigaChat-3-Ultra",
+                                       "GIGACHAT_BASE_URL": "https://api.giga.chat/v1"}):
+            config = GatewaySettings.from_env()
+        self.assertEqual(config.base_url, "https://api.giga.chat/v1")
+        self.assertEqual(config.model, "GigaChat-3-Ultra")
+        self.assertEqual(GatewaySettings("x", "m").base_url, "https://gigachat.devices.sberbank.ru/api/v1")
+
+    def test_endpoint_rejects_plaintext_and_secrets(self):
+        for url in ("http://api.giga.chat/v1", "https://key@api.giga.chat/v1", "https://api.giga.chat/v1?token=x"):
+            with self.subTest(url=url), self.assertRaises(AgentError):
+                GatewaySettings("x", "m", base_url=url)

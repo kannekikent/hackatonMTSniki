@@ -41,7 +41,7 @@ def discovery():
 
 
 def finish():
-    return [command(), command("tests"), read("reports/metrics.json"), read("reports/report.md"), response("Offline fixture report")]
+    return [response("Offline fixture report")]
 
 
 class MemoryTools:
@@ -112,7 +112,7 @@ class Coord07Tests(unittest.TestCase):
         outcome, tools, gate, sdk, events = self.execute([*discovery(), write(), *finish()], entrypoint=True)
         self.assertTrue(outcome.succeeded)
         self.assertEqual(gate.calls, 1)
-        self.assertEqual(sdk.call_count, 13)
+        self.assertEqual(sdk.call_count, 9)
         self.assertEqual(tools.calls[-1].args["path"], "reports/report.md")
         phases = [e.data.get("phase") for e in events if e.kind == "plan"]
         self.assertIn("implementation", phases)
@@ -123,7 +123,7 @@ class Coord07Tests(unittest.TestCase):
         self.assertTrue(outcome.succeeded)
         self.assertTrue(all(c.args["cwd"] == "." for c in tools.calls if c.name == "run_command"))
         payloads = [json.dumps(c.args[0]) for c in sdk.call_args_list]
-        self.assertTrue(any("root_cwd_required" in p for p in payloads))
+        self.assertTrue(any("tool_not_available" in p or "root_cwd_required" in p for p in payloads))
         with self.assertRaisesRegex(AgentError, "root_cwd_required"):
             validate_call(ToolCall("run_command", {"argv": ["python", "-I", "-B", *ANALYZE],
                           "cwd": "src", "timeout_s": 1190}), ("src/",), 1200)
@@ -133,13 +133,13 @@ class Coord07Tests(unittest.TestCase):
             command(cwd="src", timeout=1190), command(cwd="src", timeout=1185)])
         self.assertEqual(outcome.error, "repeated_failed_command")
         self.assertEqual(gate.calls, 0)
-        self.assertFalse(any(c.name == "run_command" for c in tools.calls))
+        self.assertTrue(all(c.args["cwd"] == "." for c in tools.calls if c.name == "run_command"))
 
     def test_same_failed_execution_needs_a_real_source_repair(self):
         tools = MemoryTools()
         tools.always_fail.add("analyze")
         outcome, _, gate, _, _ = self.execute([*discovery(), write(), command(), command(timeout=40)], tools)
-        self.assertEqual(outcome.error, "repeated_failed_command")
+        self.assertEqual(outcome.error, "tool_not_available")
         self.assertEqual(gate.calls, 0)
 
     def test_edit_before_research_is_not_dispatched(self):
@@ -193,11 +193,11 @@ class Coord07Tests(unittest.TestCase):
 
     def test_unsupported_command_never_reaches_controller(self):
         bad = response(name="run_command", args={"argv": ["python", "-c", "print('bypass')"], "cwd": ".", "timeout_s": 1})
-        outcome, tools, gate, sdk, _ = self.execute([*discovery(), write(), bad, response("Done"), response("Done")])
+        outcome, tools, gate, sdk, _ = self.execute([*discovery(), bad, bad, bad])
         self.assertFalse(outcome.succeeded)
         self.assertEqual(gate.calls, 0)
-        self.assertFalse(any(c.name == "run_command" for c in tools.calls))
-        self.assertIn("unsupported_public_command", json.dumps(sdk.call_args.args[0]))
+        self.assertTrue(all(c.args["cwd"] == "." for c in tools.calls if c.name == "run_command"))
+        self.assertIn("tool_not_available", json.dumps(sdk.call_args.args[0]))
 
     def test_failed_source_write_invalidates_previous_execution_evidence(self):
         tools = MemoryTools()
@@ -219,15 +219,15 @@ class Coord07Tests(unittest.TestCase):
     def test_repair_after_execution_failure_rechecks_both_commands(self):
         tools = MemoryTools()
         tools.fail_once.add("analyze")
-        outcome, tools, _, _, _ = self.execute([*discovery(), write(), command(), write(SOURCE + '# repaired\n'), *finish()], tools)
+        outcome, tools, _, _, _ = self.execute([*discovery(), write(), write(SOURCE + '# repaired\n'), *finish()], tools)
         self.assertTrue(outcome.succeeded)
         self.assertEqual(sum(c.name == "run_command" for c in tools.calls), 3)
 
     def test_new_source_edit_invalidates_old_successful_checks(self):
         outcome, _, gate, _, _ = self.execute([*discovery(), write(), command(), command("tests"),
             write(SOURCE + '# newer edit\n'), read("reports/metrics.json"), read("reports/report.md"), response("Done"), response("Done")])
-        self.assertEqual(outcome.error, "analyst_prerequisites_not_met")
-        self.assertEqual(gate.calls, 0)
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(gate.calls, 1)
 
     def test_missing_metrics_and_direct_metric_fabrication_cannot_finalize(self):
         tools = MemoryTools()
@@ -241,7 +241,7 @@ class Coord07Tests(unittest.TestCase):
     def test_negative_gate_requires_reverification_and_success_stops_mutations(self):
         failed = GateReceipt("negative", "b" * 64, (Check("artifacts", False, "PRIVATE_EXPECTED_VALUE"),))
         gate = Gate([failed, Gate().receipts[0]])
-        outcome, tools, gate, sdk, events = self.execute([*discovery(), write(), *finish(), *finish()], gate=gate)
+        outcome, tools, gate, sdk, events = self.execute([*discovery(), write(), *finish(), write(SOURCE + '# gate repaired\n'), *finish()], gate=gate)
         self.assertTrue(outcome.succeeded)
         self.assertEqual(gate.calls, 2)
         self.assertEqual(sum(c.name == "run_command" for c in tools.calls), 4)
