@@ -6,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from benchmark.etl_protocol import CASE_ORDER, PROJECT_ID, TASK_ID
-from controller import verify_etl_publication
+from controller import verify_project_publication
 from contracts.types import GateReceipt
 from gate import TrustedGate, validate_evidence
 from project_flow import FLOWS, PIPELINE, etl_command
@@ -91,11 +91,11 @@ class EtlTests(TestCase):
         proof = {"task_id": "task-one", "run_id": "run-one", "receipt_id": "receipt",
                  "candidate_sha256": "digest", "commit_sha": "commit",
                  "execution": {"task_id": TASK_ID, "project_id": PROJECT_ID}}
-        verify_etl_publication(proof, job, receipt, "commit")
+        verify_project_publication(proof, job, receipt, "commit")
         for forged in ({"task_id": "task-two"}, {"run_id": "run-two"}, {"commit_sha": "other"},
                        {"execution": []}, {"candidate_sha256": "other"}):
             with self.subTest(forged=forged), self.assertRaisesRegex(ValueError, "publication_run_mismatch"):
-                verify_etl_publication(proof | forged, job, receipt, "commit")
+                verify_project_publication(proof | forged, job, receipt, "commit")
 
     def test_profile_preflight_does_not_send_credentials_to_agent(self):
         with patch("sandbox.capture", Mock(return_value=(1, b""))) as capture:

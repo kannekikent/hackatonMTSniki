@@ -17,7 +17,7 @@ from psycopg.types.json import Jsonb
 from contracts.types import AgentOutcome, EventKind, Role, RunContext, Status, ToolCall
 from failure_diagnostics import FailureDiagnostics, LOG as DIAGNOSTICS_LOG, maintain
 from gate import TrustedGate, prepare_publication
-from project_flow import ETL, FLOWS
+from project_flow import ETL, FLOWS, ML
 from runtime_diagnostics import AGENT_ERRORS, ROUTING_ERRORS, runtime_fields
 from sandbox import SandboxError, kill_process
 from tool_feedback import TOOL_NAMES, public_preflight
@@ -264,16 +264,23 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard, *, diagnos
     raise ValueError("agent_disconnected")
 
 
-def verify_etl_publication(proof, job, receipt, commit):
-    flow = FLOWS[ETL]
+def verify_project_publication(proof, job, receipt, commit, *, project_id=ETL):
+    flow = FLOWS[project_id]
     execution = proof.get("execution") if isinstance(proof, dict) else None
     if (not isinstance(execution, dict)
             or proof.get("task_id") != str(job.task.task_id) or proof.get("run_id") != str(job.run_id)
             or proof.get("receipt_id") != receipt.receipt_id or proof.get("commit_sha") != commit
             or proof.get("candidate_sha256") != receipt.candidate_sha256
             or execution.get("task_id") != flow.task_id
-            or execution.get("project_id") != ETL):
+            or execution.get("project_id") != project_id):
         raise ValueError("publication_run_mismatch")
+
+
+def record_ml_progress(queue, job, phase, state):
+    with queue.db.transaction():
+        queue._lock_active(job)
+        append_event(queue.db, job.run_id, EventKind.STATUS.value, f"ML {phase} {state}.",
+                     {"verification": {"phase": phase, "state": state}})
 
 
 def publish(queue, job, receipt, commit, files, guard):
@@ -283,9 +290,17 @@ def publish(queue, job, receipt, commit, files, guard):
     if (len(files) != len(expected_files) or {name for name, _, _ in files} != expected_files
             or not all(data for _, _, data in files)):
         raise ValueError("publication_artifacts_required")
-    if flow.project_id == ETL:
-        proof = next(content for name, _, content in files if name == "grader.json")
-        verify_etl_publication(json.loads(proof), job, receipt, commit)
+    if flow.project_id in {ETL, ML}:
+        proof = json.loads(next(content for name, _, content in files if name == "grader.json"))
+        verify_project_publication(proof, job, receipt, commit, project_id=flow.project_id)
+        if flow.project_id == ML:
+            phases = proof["execution"]["cases"]["primary"]["phases"]
+            expected = {Path(path).name: digest for phase in phases.values()
+                        for path, digest in phase["files"].items()}
+            actual = {name: sha256(content).hexdigest() for name, _, content in files
+                      if name not in {"grader.json", "changes.diff"}}
+            if actual != expected:
+                raise ValueError("publication_artifact_mismatch")
     with queue.db.transaction():
         row = queue._lock_active(job)
         if row["cancel_requested_at"] is not None:
@@ -346,7 +361,8 @@ def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int,
             return True
         tools = WorkspaceTools(candidate, job.task.allowed_paths, sandbox, guard, project_id=project_id)
         gate = TrustedGate(candidate, evaluation, area, job.task.allowed_paths, sandbox, guard,
-                           project_id=project_id, run_id=job.run_id, task_id=job.task.task_id)
+                           project_id=project_id, run_id=job.run_id, task_id=job.task.task_id,
+                           progress=lambda phase, stage: record_ml_progress(queue, job, phase, stage))
         context = replace(job.context(), timeout_s=timeout)
         outcome = invoke_agent(executable, context, tools, gate, queue, job, guard,
                                diagnostics=diagnostics)

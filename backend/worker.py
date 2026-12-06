@@ -213,16 +213,20 @@ def tick(queue: Queue, runner=fake_runner, *, project_id: str = FIXTURE_ID):
     return True
 
 
-def supported_engineer(executable, root):
+def supported_profile(executable, root, project_id, role):
     # Inspect the trusted A profile without provider credentials or a model call.
     from sandbox import capture
 
     code, _ = capture([str(executable), "-B", "-c",
         "from agent_core.agents.profiles import project_profile;"
-        "p=project_profile('ads-etl');"
-        "raise SystemExit(0 if p.implemented and p.role.value == 'engineer' else 1)"],
+        f"p=project_profile({project_id!r});"
+        f"raise SystemExit(0 if p.implemented and p.role.value == {role!r} else 1)"],
         cwd=root, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONPATH": str(root)}, timeout=10)
     return code == 0
+
+
+def supported_engineer(executable, root):
+    return supported_profile(executable, root, "ads-etl", "engineer")
 
 
 def main():
@@ -234,7 +238,7 @@ def main():
     parser.add_argument("--once", action="store_true", help="run one recovery and claim cycle")
     parser.add_argument("--state-dir", help="private host directory outside the platform checkout")
     parser.add_argument("--dataset", help="trusted dataset for registration")
-    parser.add_argument("--project", choices=("ads-analytics", "ads-etl"), default="ads-analytics")
+    parser.add_argument("--project", choices=("ads-analytics", "ads-etl", "ads-ml"), default="ads-analytics")
     parser.add_argument("--timeout", type=int, default=1200)
     args = parser.parse_args()
     if args.fake and os.environ.get("B02_FIXTURE_MODE") != "1":
@@ -272,6 +276,8 @@ def main():
                     raise SystemExit("Trusted Agent Core interpreter required.")
                 if args.project == "ads-etl" and not supported_engineer(executable, ROOT):
                     raise SystemExit("An implemented A04 Data Engineer profile is required for ads-etl.")
+                if args.project == "ads-ml" and not supported_profile(executable, ROOT, args.project, "ml_engineer"):
+                    raise SystemExit("An implemented A05 ML Engineer profile is required for ads-ml.")
                 model = os.environ.get("GIGACHAT_MODEL")
                 if args.project == "ads-analytics":
                     model = model or os.environ.get("GIGACHAT_MODEL_ANALYST")
