@@ -3,22 +3,27 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from hashlib import sha256
+import json
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Barrier, Event
 from unittest import TestCase, skipUnless
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from psycopg.errors import InsufficientPrivilege, UniqueViolation
 from psycopg.rows import dict_row
 
-from contracts.types import AgentOutcome, Check, GateReceipt, Status
-from controller import RunGuard, agent_event, publish
+from contracts.types import AgentOutcome, Check, GateReceipt, RunContext, Status
+from controller import RunGuard, agent_event, invoke_agent, publish
 from database import DatabaseSettings, read_password
+from failure_diagnostics import DIRECTORY, MAX_RUNTIME_ERRORS, FailureDiagnostics
 from main import app
 from migrate import migrate
 from projects import FIXTURE_ID
+from runtime_diagnostics import AGENT_ERRORS
 from worker import LostLease, Queue, acquire_worker, tick
 
 
@@ -210,6 +215,99 @@ class PostgresTests(TestCase):
                 INSERT INTO mts.events (run_id, seq, kind, message, data)
                 VALUES (%s, 1, 'status', 'duplicate', '{}')
             """, (job.run_id,))
+
+    def test_routing_diagnostics_survive_postgres_and_the_events_api(self):
+        task_id = self.create()
+        job = self.queue.claim(FIXTURE_ID)
+        route = {"selected_role": "ml_engineer", "supported": True, "supported_type": "boolean",
+                 "reason_category": "within_scope", "allowed_capabilities": ["campaign_metrics"],
+                 "refusal_category": "routing_role_project_mismatch",
+                 "classification_attempt": 2, "classification_limit": 2}
+        limit = {"limit_reached": True, "refusal_category": "routing_role_project_mismatch",
+                 "classification_attempt": 2, "classification_limit": 2}
+        agent_event(self.queue, job, {"kind": "status", "data": {"routing": route | {"raw": "discard"}}})
+        agent_event(self.queue, job, {"kind": "error", "message": "Routing classification limit reached",
+                                       "data": {"routing": limit}})
+        agent_event(self.queue, job, {"kind": "model_usage", "data": {
+            "http_status": 429, "error": "rate_limited", "body": "discard",
+        }})
+        response = self.client.get(f"/api/v1/runs/{job.run_id}/events?after=1")
+        self.assertEqual(response.status_code, 200)
+        events = response.json()["items"]
+        self.assertEqual([event["data"] for event in events], [
+            {"routing": route}, {"routing": limit},
+            {"http_status": 429, "error": "rate_limited",
+             "prompt_tokens": None, "completion_tokens": None, "total_tokens": None},
+        ])
+        self.assertIsNone(self.run_view(job.run_id)["role"])
+        self.assertEqual(self.task(task_id)["status"], "routing")
+
+    def test_agent_runtime_errors_reach_postgres_rest_and_private_diagnostics(self):
+        task_id = self.create()
+        job = self.queue.claim(FIXTURE_ID)
+        self.assertTrue(self.queue.advance(job, Status.RUNNING))
+        context = RunContext(str(job.run_id), job.task, "a" * 40, max_calls=3)
+        operator = FailureDiagnostics()
+        process = Mock()
+        process.poll.return_value = 0
+        private = "synthetic private response not for persistence"
+        phases = (
+            ("initialization", "initialization"), ("routing", "routing"),
+            ("discovery_model", "discovery"), ("execution_model", "execution"),
+            ("implementation_plan", "planning"), ("model_decode", "discovery"),
+            ("tool_validation", "discovery"), ("tool_dispatch", "execution"),
+            ("tool_result", "execution"), ("report_write", "finalization"),
+            ("gate_check", "finalization"), ("finalize", "finalization"),
+        )
+        expected = []
+        messages = []
+        for index, code in enumerate(sorted(AGENT_ERRORS)):
+            stage, phase = phases[index % len(phases)]
+            runtime = {"code": code, "stage": stage, "phase": phase, "recoverable": True,
+                       "correction_attempt": 1, "correction_limit": 2, "model_attempts": 3,
+                       "tool_name": "read_file", "exception_type": "AgentError"}
+            expected.append(runtime)
+            messages.append({"action": "emit", "kind": "error", "message": private,
+                             "data": {"runtime": runtime | {"arguments": private}, "raw": private}})
+        terminal = {"code": "empty_model_response", "stage": "model_decode", "phase": "discovery",
+                    "recoverable": False, "tool_name": None}
+        expected.append(terminal)
+        messages.extend([
+            {"action": "emit", "kind": "error", "message": private, "data": {"runtime": terminal | {
+                "model_attempts": 4, "exception_type": private, "correction_attempt": True, "traceback": private,
+            }}},
+            {"action": "emit", "kind": "error", "message": private, "data": {"runtime": {"code": private}}},
+            {"action": "outcome", "result": {"succeeded": False, "role": None, "receipt_id": None,
+                                            "report_path": None, "error": terminal["code"], "raw": private}},
+        ])
+        with patch("controller.subprocess.Popen", return_value=process), \
+                patch("controller.agent_messages", return_value=iter(messages)), patch("controller.send"):
+            outcome = invoke_agent(Path("unused"), context, Mock(), Mock(), self.queue, job, lambda: None,
+                                   diagnostics=operator)
+        self.assertEqual(outcome.error, terminal["code"])
+        self.assertEqual(self.queue.finish_failure(job, outcome.error), Status.FAILED)
+        self.assertEqual(self.run_view(job.run_id)["result"]["error"], terminal["code"])
+
+        response = self.client.get(f"/api/v1/runs/{job.run_id}/events?after=2&limit=100")
+        self.assertEqual(response.status_code, 200)
+        items = response.json()["items"]
+        self.assertEqual([item["message"] for item in items[:-2]], [record["code"] for record in expected])
+        self.assertEqual([item["data"] for item in items[:-2]], [
+            {"error": record["code"], "runtime": record} for record in expected
+        ])
+        self.assertEqual(items[-2]["data"], {"error": "agent_failed"})
+        self.assertEqual(items[-1]["data"], {"status": "failed", "code": terminal["code"]})
+        self.assertNotIn(private, response.text)
+
+        with TemporaryDirectory() as external:
+            state = Path(external)
+            operator.save(state, task_id, job.run_id, outcome.error)
+            log = (state / DIRECTORY / f"unverified-{job.run_id}.json").read_text()
+        self.assertNotIn(private, log)
+        record = json.loads(log)
+        self.assertEqual(record["error"], terminal["code"])
+        self.assertEqual(record["runtime"], expected[-MAX_RUNTIME_ERRORS:])
+        self.assertEqual(record["omitted_runtime_errors"], len(expected) - MAX_RUNTIME_ERRORS)
 
     def test_fake_success_does_not_publish_ready_and_failure_is_sanitized(self):
         first = self.create()

@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { readArtifact, resultsApi, type Artifact, type Grade, type Run, type Task } from "./api";
 
+const roleLabels: Record<string, string> = {
+  analyst: "Аналитик",
+  engineer: "Инженер данных",
+  ml_engineer: "ML-инженер",
+};
+
+const viewableFiles = new Set(["report.md", "changes.diff", "daily_campaign.csv"]);
+
 const reviewedStatuses = new Set(["ready_for_review", "accepted", "rejected"]);
 
 export function RunResult({ task, run, onReviewed }: { task: Task; run: Run; onReviewed: () => void }) {
@@ -55,7 +63,7 @@ export function RunResult({ task, run, onReviewed }: { task: Task; run: Run; onR
 
   return (
     <>
-      {run.role && <p>Агент — {run.role === "analyst" ? "Аналитик" : run.role}</p>}
+      {run.role && <p>Агент — {roleLabels[run.role] ?? run.role}</p>}
       {run.result?.error && task.status === "failed" && <p>Причина — {run.result.error}</p>}
       {published && <>
         <h4>Проверенный результат</h4>
@@ -63,11 +71,17 @@ export function RunResult({ task, run, onReviewed }: { task: Task; run: Run; onR
         {grade && <>
           <p>Проверка — {grade.passed ? "пройдена" : "не пройдена"}</p>
           <p>SHA-256 кандидата — <code>{grade.candidate_sha256}</code></p>
+          {grade.execution?.case_order && <ul aria-label="Изолированные запуски">
+            {grade.execution.case_order.map(name => <li key={name}>
+              {name} — код {grade.execution?.cases[name]?.exit_code}
+              {grade.execution?.cases[name]?.state_source_case && " · состояние primary"}
+            </li>)}
+          </ul>}
           <ul>{grade.checks.map(check => <li key={check.name}>{check.name} — {check.passed ? "пройдено" : "ошибка"}</li>)}</ul>
         </>}
         <ul>{artifacts.map(artifact => (
           <li key={artifact.artifact_id}>
-            {["report.md", "changes.diff"].includes(artifact.name) && (
+            {viewableFiles.has(artifact.name) && (
               <button onClick={() => void view(artifact)}>Открыть {artifact.name}</button>
             )}{" "}
             <a href={resultsApi.url(runId, artifact.artifact_id)} download>Скачать {artifact.name}</a>

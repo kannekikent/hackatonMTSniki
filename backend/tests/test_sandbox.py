@@ -73,7 +73,7 @@ class GateTests(TestCase):
         files = {"src/analyze.py": "candidate", "reports/report.md": "report", "reports/metrics.json": "metrics"}
         for path in ("reports/metrics.json", "reports/report.md"):
             with self.subTest(path=path):
-                with self.assertRaisesRegex(ValueError, "candidate_policy"):
+                with self.assertRaisesRegex(ValueError, "artifacts"):
                     changed_paths({"files": {k: v for k, v in files.items() if k != path}, "modes": {}},
                                   baseline, self.gate.roots)
         files["src/.git/config"] = "metadata"

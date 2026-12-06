@@ -130,10 +130,9 @@ docker compose --env-file infrastructure/.env -f infrastructure/compose.yml \
 uv sync --directory backend --frozen
 uv sync --directory agent_core --frozen
 
-umask 077
 export B03_STATE="$(cd .. && pwd -P)/.mts-analytics-local"
-mkdir -p "$B03_STATE"
-sed -n 's/^B02_APP_PASSWORD=//p' infrastructure/.env > "$B03_STATE/app-password"
+mkdir -p -m 700 "$B03_STATE"
+( umask 077; sed -n 's/^B02_APP_PASSWORD=//p' infrastructure/.env > "$B03_STATE/app-password" )
 export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=55432 POSTGRES_USER=mts_app
 export POSTGRES_PASSWORD_FILE="$B03_STATE/app-password"
 export PYTHONPATH="$PWD"
@@ -195,3 +194,108 @@ PYTHONPATH="$PWD:$PWD/backend" backend/.venv/bin/python infrastructure/probe-b03
 синтетическими файлами. Worker использует один активный lease. При жёсткой
 остановке следующий запуск worker с тем же каталогом очищает оставшиеся
 sandbox-ресурсы и закрывает задачу после истечения аренды.
+
+## B04 · чтение и живой Analyst E2E
+
+Обычный вызов ToolPort `read_file({"path":"src/analyze.py"})` сохраняется.
+Новые необязательные аргументы `offset` и `limit` задают позицию в байтах
+UTF-8 и максимальный размер фрагмента от 1 до 7000 байт. Ответ содержит
+`offset`, `next_offset`, `total_bytes` и `truncated`. Последняя страница
+имеет `next_offset=null`. Следующая страница начинается с `next_offset`.
+Если размер не вмещает один символ, запросите больший фрагмент. Начало
+внутри символа, защищённые пути и файлы со ссылками отклоняются.
+Контроллер учитывает размер экранированного JSON. Общий бюджет контекста
+и лимит ответа по-прежнему проверяет Agent Core. Прежний валидатор A03
+может целиком прочитать публичную схему C02 через `path`. A03-FIX
+добавляет постраничную проверку покрытия от нуля до EOF и выборку
+публичных входов до 1024 байт за запрос и 8192 байт суммарно по запуску.
+Выборка входа не считается полным чтением и не меняет защиту исходников.
+
+Рабочий каталог `run_command` фиксирован: `cwd="."`. Неподдерживаемый
+каталог даёт `ok=false`, публичное объяснение в `text` и
+`data={"error":"unsupported_cwd","expected_cwd":"."}`. Фиксированный
+список разрешённых команд сохранён. Другие отказы возвращают `data.error`,
+например `invalid_arguments`, `unsupported_command`, `command_failed`
+или `artifacts_unavailable`. Если A03-FIX остановил запрос до ToolPort,
+записывается только его согласованная публичная категория (например,
+`root_cwd_required`), без недоставленных аргументов. Для неуспешной команды с известным кодом
+выхода есть `exit_code`. Сырые stdout/stderr не пересылаются. Если файл
+прочитан частично, `data.truncated=true` и `data.next_offset` дают
+точку продолжения. Для полного текста соберите непрерывный диапазон
+от нуля до EOF. Последняя страница отдельно может начинаться после нуля.
+
+После штатного завершения со статусом `failed` контроллер сохраняет
+очищенный `$B03_STATE/failure-diagnostics/unverified-<run_id>.json` перед
+удалением workspace. Это материалы оператора с пометкой `UNVERIFIED`,
+не результат задачи и не артефакт API. Сохраняются только UUID, публичные
+коды, нормализованные разрешённые аргументы, коды исполнения, публичные
+категории gate и диапазоны изменённых строк известных файлов. Текст
+строк, stdout/stderr, содержимое запросов к модели и входы grader
+не сохраняются. В журнале до 48 вызовов, до 32 KiB на запись. Каталог
+доступен только владельцу. Worker удаляет записи старше 7 суток и
+оставляет не больше 32 последних записей. Жёсткая остановка до обработки
+ошибки может оставить задачу без записи. Для ручной очистки после
+остановки worker из корня checkout:
+
+```sh
+PYTHONPATH="$PWD:$PWD/backend" backend/.venv/bin/python -c \
+  'import sys; from pathlib import Path; from failure_diagnostics import prune; from workspace import external_state; prune(external_state(Path(sys.argv[1])), purge=True)' \
+  "$B03_STATE"
+```
+
+Для совместимого снимка зафиксируйте SHA B04 и head PR A03, создайте
+отдельный checkout и локально объедините эти два коммита по инструкции
+[для совместного прогона](https://github.com/kannekikent/hackatonMTSniki/pull/24#issuecomment-7411795796).
+Запишите SHA и tree SHA снимка. Сначала запускайте обычный smoke baseline,
+затем `worker --real --once` и сохраните подтверждения из артефактов и событий.
+`model_usage` содержит номер попытки, результат, длительность и счётчики
+токенов при наличии. Приватные поля grader и приглашения модели в события
+не копируются. Отдельный успешный protocol probe проверяет протокол.
+
+После успеха smoke сформируйте демонстрационный набор в новом внешнем
+каталоге:
+```sh
+python3.11 -B -m data_platform.generator --mode demo --output-dir "$E2E_DIR/demo"
+uv run --directory backend --frozen python -m worker --register --state-dir "$B03_STATE" --dataset "$E2E_DIR/demo/dataset.json"
+```
+Затем создайте новую задачу и повторите реальный запуск. Сохраните оба
+baseline SHA, run ID, число попыток, время и подтверждения независимой
+проверки. Для теста с локальным провайдером используйте только
+`GIGACHAT_CREDENTIALS` из доверенной оболочки, не включайте секрет в логи.
+
+## B05 · рекламный ETL
+
+Поднимите обычный локальный Compose и доверенный worker по инструкциям B03.
+Существующий проект Analyst остаётся доступен. Для добавления учебного
+ETL зарегистрируйте C03 baseline в том же приватном каталоге состояния.
+
+```sh
+PYTHONPATH="$PWD" uv run --directory backend --frozen python -m worker \
+  --register --project ads-etl --state-dir "$B03_STATE"
+curl -fsS http://127.0.0.1:5173/api/v1/projects
+```
+
+Регистрация публикует проект для постановки задач. Для выполнения нужна версия
+Agent Core с реализованным профилем Data Engineer. `--real --project ads-etl`
+проверяет профиль до получения задачи. Для планирования нужен `GIGACHAT_MODEL`,
+для роли можно дополнительно задать `GIGACHAT_MODEL_ENGINEER`.
+
+```sh
+PYTHONPATH="$PWD" uv run --directory backend --frozen python -m worker \
+  --real --project ads-etl --state-dir "$B03_STATE"
+```
+
+Оператор выбирает «Рекламный ETL» и создаёт `dev-etl-001`. Укажите
+устранение точных дублей до join и идемпотентную запись дневной витрины.
+Независимая проверка выполняет primary → repeat → shuffled → variant →
+empty → conflict. Primary и repeat используют один живой tmpfs, результат
+primary снимается до repeat. Для остальных запусков выделяется чистый том.
+Конфликт требует код 2 и пустой том. Кандидат и staged CSV/JSON монтируются
+только для чтения.
+
+В `grader.json` сохраняются оба дайджеста, policy SHA и привязка
+task/project/inputs/exit/output для шести случаев. Публикация дополнительно
+сверяет UUID задачи и запуска платформы с этой записью. После положительного
+результата доступны `daily_campaign.csv`, `metrics.json`, `report.md`,
+`changes.diff` и `grader.json`. Пароли и evaluation_dir не монтируются.
+Инфраструктурный прогон без модели и запуск реального A04 фиксируются отдельно.

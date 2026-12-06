@@ -1,5 +1,6 @@
-"""Docker execution for the local educational analytics project."""
+"""Docker execution for local educational projects."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 import base64
 from hashlib import sha256
@@ -26,6 +27,9 @@ OPTIONS = (
     "--env", "PYTHONDONTWRITEBYTECODE=1", "--label", CONTROL_LABEL,
 )
 OUTPUT_FILES = {"metrics.json": 256 * 1024, "report.md": 1024 * 1024}
+ETL_FILES = {"artifacts/daily_campaign.csv": 2 * 1024 * 1024,
+             "reports/metrics.json": OUTPUT_FILES["metrics.json"],
+             "reports/report.md": OUTPUT_FILES["report.md"]}
 READ_OUTPUTS = """
 import base64, json, os, stat, sys
 root = os.open(sys.argv[1], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -41,6 +45,38 @@ for name, limit in json.loads(sys.argv[2]).items():
             raise ValueError('output file too large')
         results[name] = base64.b64encode(data).decode('ascii')
 print(json.dumps(results))
+"""
+
+
+READ_ETL_OUTPUTS = """
+import base64, json, os, stat, sys
+from contextlib import ExitStack
+
+limits = json.loads(sys.argv[1])
+directories = {name.split('/')[0] for name in limits}
+result = {}
+with ExitStack() as stack:
+    root = os.open('/outputs', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    stack.callback(os.close, root)
+    if set(os.listdir(root)) != directories:
+        raise ValueError('unexpected output directory')
+    for folder in directories:
+        parent = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
+        stack.callback(os.close, parent)
+        files = {path.split('/')[1]: limit for path, limit in limits.items() if path.startswith(folder + '/')}
+        if set(os.listdir(parent)) != files.keys():
+            raise ValueError('unexpected output file')
+        for name, limit in files.items():
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+            with os.fdopen(fd, 'rb') as stream:
+                info = os.fstat(stream.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
+                    raise ValueError('unsafe output file')
+                data = stream.read(limit + 1)
+                if len(data) > limit:
+                    raise ValueError('output file too large')
+                result[folder + '/' + name] = base64.b64encode(data).decode('ascii')
+print(json.dumps(result))
 """
 
 
@@ -142,55 +178,87 @@ class DockerSandbox:
                 if name:
                     self.remove(kind, name)
 
-    def execute(self, candidate: Path, argv: tuple[str, ...], *, deadline=120,
-                case: str | None = None, source: Path | None = None, guard=noop) -> Execution:
-        """Only callers in the trusted controller construct argv and mounts."""
-        if not argv or argv[0] != "python":
-            raise SandboxError("python_only")
-        if case not in {None, "primary", "variant", "empty", "tool"}:
-            raise SandboxError("unknown_case")
-        if (case in {"primary", "variant", "empty"}) != (source is not None):
-            raise SandboxError("invalid_case_input")
+    @contextmanager
+    def output_volume(self, guard=noop):
         name = "mts-b03-" + uuid4().hex
         keeper, volume = name + "-reader", name + "-output"
-        mounts = ["--mount", bind(candidate, "/candidate")]
-        if source is not None:
-            mounts.extend(("--mount", bind(source, f"/inputs/{case}.json")))
+        mount = f"type=volume,source={volume},target=/outputs,volume-nocopy"
         try:
-            if case is not None:
-                self.checked("volume", "create", "--label", CONTROL_LABEL, "--label", self.owner,
-                             "--opt", "type=tmpfs", "--opt", "device=tmpfs",
-                             "--opt", "o=size=8m,mode=1777,nosuid,nodev,noexec", volume, guard=guard)
-                mount = f"type=volume,source={volume},target=/outputs,volume-nocopy"
-                self.checked("run", "-d", "--pull", "never", "--name", keeper, *OPTIONS,
-                             "--label", self.owner, "--mount", mount + ",readonly", IMAGE, "-I", "-B", "-c",
-                             "import time; time.sleep(600)", guard=guard)
-                mounts.extend(("--mount", mount))
+            self.checked("volume", "create", "--label", CONTROL_LABEL, "--label", self.owner,
+                         "--opt", "type=tmpfs", "--opt", "device=tmpfs",
+                         "--opt", "o=size=8m,mode=1777,nosuid,nodev,noexec", volume, guard=guard)
+            # Its read-only mount keeps the same tmpfs alive across candidate exits.
+            self.checked("run", "-d", "--pull", "never", "--name", keeper, *OPTIONS,
+                         "--label", self.owner, "--mount", mount + ",readonly", IMAGE, "-I", "-B", "-c",
+                         "import time; time.sleep(600)", guard=guard)
+            yield keeper, mount
+        finally:
+            try:
+                self.remove("container", keeper)
+            finally:
+                self.remove("volume", volume)
 
-            self.checked("create", "--pull", "never", "--name", name, *OPTIONS, *mounts,
+    def _execute(self, candidate, argv, mounts, deadline, guard):
+        if not argv or argv[0] != "python":
+            raise SandboxError("python_only")
+        name = "mts-b03-" + uuid4().hex
+        try:
+            self.checked("create", "--pull", "never", "--name", name, *OPTIONS,
+                         "--mount", bind(candidate, "/candidate"), *mounts,
                          "--label", self.owner, "--workdir", "/candidate", IMAGE, *argv[1:], guard=guard)
             code, out = self.call("start", "-a", name, timeout=deadline, limit=16 * 1024, guard=guard)
             state = self.checked("inspect", "--format", "{{.State.Status}} {{.State.ExitCode}}",
                                  name, guard=guard).decode().split()
             if state != ["exited", str(code)]:
                 raise SandboxError("unverified_container_exit")
-            files = {}
-            if case is not None and code == 0:
-                output = self.checked("exec", keeper, "python", "-I", "-B", "-c", READ_OUTPUTS,
-                                      f"/outputs/{case}", json.dumps(OUTPUT_FILES),
-                                      limit=2 * 1024 * 1024, timeout=10, guard=guard)
-                wire = json.loads(output)
-                if wire.keys() != OUTPUT_FILES.keys():
-                    raise SandboxError("missing_outputs")
-                files = {path: base64.b64decode(value, validate=True) for path, value in wire.items()}
-            return Execution(code, out.decode("utf-8", errors="replace"), files)
+            return code, out.decode("utf-8", errors="replace")
         finally:
             # Remove the entire candidate cgroup even if attach timed out or the owner was cancelled.
-            try:
-                self.remove("container", name)
-            finally:
-                if case is not None:
-                    try:
-                        self.remove("container", keeper)
-                    finally:
-                        self.remove("volume", volume)
+            self.remove("container", name)
+
+    def _read_output(self, keeper, script, paths, *args, limit, guard):
+        output = self.checked("exec", keeper, "python", "-I", "-B", "-c", script,
+                              *args, json.dumps(paths), limit=limit, timeout=10, guard=guard)
+        wire = json.loads(output)
+        if wire.keys() != paths.keys():
+            raise SandboxError("missing_outputs")
+        return {path: base64.b64decode(value, validate=True) for path, value in wire.items()}
+
+    def execute(self, candidate: Path, argv: tuple[str, ...], *, deadline=120,
+                case: str | None = None, source: Path | None = None, guard=noop) -> Execution:
+        """Only callers in the trusted controller construct argv and mounts."""
+        if case not in {None, "primary", "variant", "empty", "tool"}:
+            raise SandboxError("unknown_case")
+        if (case in {"primary", "variant", "empty"}) != (source is not None):
+            raise SandboxError("invalid_case_input")
+        if case is None:
+            code, out = self._execute(candidate, argv, (), deadline, guard)
+            return Execution(code, out, {})
+        mounts = ("--mount", bind(source, f"/inputs/{case}.json")) if source is not None else ()
+        with self.output_volume(guard) as (keeper, mount):
+            code, out = self._execute(candidate, argv, (*mounts, "--mount", mount), deadline, guard)
+            files = self._read_output(keeper, READ_OUTPUTS, OUTPUT_FILES, f"/outputs/{case}",
+                                      limit=2 * 1024 * 1024, guard=guard) if code == 0 else {}
+            return Execution(code, out, files)
+
+    def execute_etl(self, candidate, argv, *, case, source=None, volume=None, deadline=120, guard=noop):
+        if case not in {"primary", "repeat", "shuffled", "variant", "empty", "conflict", "tool"}:
+            raise SandboxError("unknown_case")
+        if ((source is None) != (case == "tool") or (volume is not None and case not in {"primary", "repeat"})
+                or (case == "repeat" and volume is None)):
+            raise SandboxError("invalid_case_input")
+        mounts = ("--mount", bind(source, f"/inputs/{case}")) if source is not None else ()
+        if volume is None:
+            with self.output_volume(guard) as local:
+                return self._execute_etl(candidate, argv, case, mounts, local, deadline, guard)
+        return self._execute_etl(candidate, argv, case, mounts, volume, deadline, guard)
+
+    def _execute_etl(self, candidate, argv, case, mounts, volume, deadline, guard):
+        keeper, mount = volume
+        code, out = self._execute(candidate, argv, (*mounts, "--mount", mount), deadline, guard)
+        if code == 0 or (code == 2 and case == "conflict"):
+            limits = {} if case == "conflict" else ETL_FILES
+            files = self._read_output(keeper, READ_ETL_OUTPUTS, limits, limit=5 * 1024 * 1024, guard=guard)
+        else:
+            files = {}
+        return Execution(code, out, files)
