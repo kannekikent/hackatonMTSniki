@@ -44,7 +44,7 @@ class EngineerWorkflow(AnalystWorkflow):
                     or metrics["output_rows"] != len(rows) or metrics["rejected_rows"] != 0
                     or metrics["output_sha256"] != hashlib.sha256(raw).hexdigest()):
                 raise ValueError
-        except (ValueError, KeyError, TypeError, UnicodeError):
+        except (ValueError, KeyError, TypeError, UnicodeError, AttributeError):
             return ToolResult(False, "artifacts_unavailable: public CSV header/order/counters/hash are inconsistent; repair source.",
                               {"error": "artifacts_unavailable"})
         return ToolResult(True, "Public CSV structure and metric/hash consistency verified; idempotence still requires trusted repeat gate.")

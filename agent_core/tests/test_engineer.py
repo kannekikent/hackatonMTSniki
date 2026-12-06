@@ -85,3 +85,10 @@ class EngineerTests(unittest.TestCase):
         workflow = EngineerWorkflow(ReadTracker())
         self.assertFalse(workflow.check_source('src/pipeline.py', 'def main():\n pass\n').ok)
         self.assertIsNone(workflow.check_source('src/pipeline.py', SOURCE))
+
+    def test_malformed_csv_requires_repair_instead_of_runtime_crash(self):
+        reads = ReadTracker()
+        reads.written('artifacts/daily_campaign.csv', 'date,campaign_id,impressions,clicks,spend_micros\n2026-11-01,campaign\n')
+        result = EngineerWorkflow(reads).verify_artifacts()
+        self.assertFalse(result.ok)
+        self.assertEqual(result.data['error'], 'artifacts_unavailable')
