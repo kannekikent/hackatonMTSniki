@@ -57,7 +57,7 @@ class AnalystTests(unittest.TestCase):
             with self.subTest(project=project):
                 plan=json.dumps({"role":role,"supported":True,"reason_category":"within_scope","steps":["Inspect project"]})
                 outcome,tools,gate,events,_=self.run_case(project,[response(plan)])
-                self.assertEqual(outcome.error,"provider_error" if project == "ads-etl" else "role_not_implemented")
+                self.assertEqual(outcome.error,"provider_error")
                 self.assertEqual(outcome.role,Role(role))
                 self.assertFalse(outcome.succeeded)
                 self.assertEqual(tools.calls,[])

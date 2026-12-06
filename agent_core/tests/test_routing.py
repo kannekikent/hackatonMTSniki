@@ -177,7 +177,7 @@ class RoutingTests(unittest.TestCase):
                 result, error, _, _, _ = self.route([native(decision(role))], project=project)
                 self.assertIsNone(error)
                 self.assertEqual(result.role.value, role)
-                self.assertEqual(project_profile(project).implemented, project == "ads-etl")
+                self.assertTrue(project_profile(project).implemented)
 
     def test_probe_labels_never_enter_model_input_and_all_cases_are_predefined(self):
         cases = json.loads(CASES.read_text(encoding="utf-8"))

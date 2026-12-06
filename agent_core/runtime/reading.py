@@ -21,7 +21,7 @@ class ReadTracker:
 
     @staticmethod
     def dataset(path):
-        return path.startswith("data/")
+        return (path.startswith("data/") and path != "data/split_manifest.json") or path == "artifacts/predictions.csv"
 
     def request(self, call):
         if call.name != "read_file":

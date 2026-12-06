@@ -32,6 +32,9 @@ class AgentRuntime:
         self.read_only = read_only
 
     def _workflow(self, context, reads):
+        if context.task.project_id == "ads-ml" and not self.read_only:
+            from agent_core.agents.ml_engineer.workflow import MLWorkflow
+            return MLWorkflow(reads)
         if context.task.project_id == "ads-etl" and not self.read_only:
             from agent_core.agents.engineer.workflow import EngineerWorkflow
             return EngineerWorkflow(reads)
