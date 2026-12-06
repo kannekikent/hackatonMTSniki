@@ -32,6 +32,9 @@ class AgentRuntime:
         self.read_only = read_only
 
     def _workflow(self, context, reads):
+        if context.task.project_id == "ads-etl" and not self.read_only:
+            from agent_core.agents.engineer.workflow import EngineerWorkflow
+            return EngineerWorkflow(reads)
         return AnalystWorkflow(reads) if context.task.project_id == "ads-analytics" and not self.read_only else None
 
     def run(self, context: RunContext, tools: ToolPort, emit, gate: GatePort) -> AgentOutcome:
@@ -213,6 +216,18 @@ class AgentRuntime:
                             safe_emit(Event(EventKind.REPAIR, "Public verification requires source repair",
                                             {"attempt": repairs + corrections}))
                             messages.append({"role": "user", "content": execution.failure(automatic, result)})
+                        continue
+                if (execution and not execution.repair_required and workflow.ready()
+                        and hasattr(workflow, "verify_artifacts")):
+                    verified = workflow.verify_artifacts()
+                    if not verified.ok:
+                        if repairs + corrections >= max_repairs:
+                            raise AgentError("artifacts_unavailable")
+                        corrections += 1
+                        messages.append({"role": "user", "content": execution.failure(
+                            ToolCall("read_file", {"path": REPORT_PATH}), verified)})
+                        safe_emit(Event(EventKind.REPAIR, "Public artifact consistency requires repair",
+                                        {"attempt": repairs + corrections}))
                         continue
                 active_functions = functions
                 if workflow and not workflow.planned:
