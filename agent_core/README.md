@@ -154,7 +154,7 @@ Smoke проверяет адаптер. Полноценное выполнен
 Неоднозначная задача даёт ambiguous_task, несовместимая роль или
 supported=false дают unsupported_task, неизвестный проект —
 unsupported_project. Для ads-etl реализован Engineer на общем управляемом runtime A04.
-ML Engineer остаётся точкой расширения и даёт role_not_implemented.
+ML Engineer реализован в A05; реальная интеграция зависит от B06.
 
 B передаёт Task.project_id=ads-analytics, allowed_paths с src/ и reports/,
 подтверждённый baseline SHA и реальные ToolPort/GatePort B03. Для
@@ -250,3 +250,5 @@ B должен передать переменную только доверен
 
 
 A04 Engineer реализован для ads-etl; интерфейс и приёмка описаны в agents/engineer/README.md.
+
+A05 ML Engineer реализован для ads-ml; интерфейс и границы приёмки — agents/ml_engineer/README.md.
