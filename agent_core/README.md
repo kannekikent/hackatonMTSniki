@@ -153,9 +153,8 @@ Smoke проверяет адаптер. Полноценное выполнен
 Маршрутизация использует решение модели и возможности проекта вместе.
 Неоднозначная задача даёт ambiguous_task, несовместимая роль или
 supported=false дают unsupported_task, неизвестный проект —
-unsupported_project. Для ads-etl и ads-ml возвращается определённая роль
-и controlled failure role_not_implemented. Их профили — точки расширения
-следующих этапов. Специализация реализована только для аналитика.
+unsupported_project. Для ads-etl реализован Engineer на общем управляемом runtime A04.
+ML Engineer остаётся точкой расширения и даёт role_not_implemented.
 
 B передаёт Task.project_id=ads-analytics, allowed_paths с src/ и reports/,
 подтверждённый baseline SHA и реальные ToolPort/GatePort B03. Для
@@ -248,3 +247,6 @@ GIGACHAT_BASE_URL=https://api.giga.chat/v1. Optional GIGACHAT_BASE_URL пере�
 https://gigachat.devices.sberbank.ru/api/v1. Разрешён HTTPS без credentials/query.
 OAuth endpoint, TLS verification, CA, secret redaction и фактический usage сохранены.
 B должен передать переменную только доверенному model process. Для Sandbox не нужна.
+
+
+A04 Engineer реализован для ads-etl; интерфейс и приёмка описаны в agents/engineer/README.md.
