@@ -145,7 +145,9 @@ class AnalystWorkflow:
                               {"error": "invalid_python_syntax", "path": path, "line": line, "exception_type": type(error).__name__})
         definitions = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
         if path in self.definitions_required and not self.definitions_required[path] <= definitions:
-            return ToolResult(False, "incomplete_python_source: preserve analyze(data), main() and the existing CLI; a quoted code string is not a program.")
+            return ToolResult(False, "incomplete_python_source: preserve public functions "
+                              + ", ".join(sorted(self.definitions_required[path]))
+                              + " and the existing CLI; a quoted code string is not a program.")
         for node in ast.walk(tree):
             modules = []
             if isinstance(node, ast.Import):
