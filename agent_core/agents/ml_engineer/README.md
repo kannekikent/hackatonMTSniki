@@ -17,7 +17,12 @@ provenance, согласованность model/manifest, конечность 
 Вся выборка samples (input+predictions) ограничена8192B; source/JSON32768B,
 context65536B. Превышение лимитов даёт controlled failure, без удаления native history.
 
-B06 пока отсутствует в актуальном main (ProjectFlow содержит analytics/etl).
+B06 появился во время разработки: PR34, SHA576b16ceb90267e1394781812a8a478c1f1f32b0;
+в main пока не включён. Его опубликованные PUBLIC_TRAIN/PUBLIC_PREDICT совпадают
+с A05, cwd и optional -I/-B совместимы. Controller.agent_env передаёт GIGACHAT_*
+только trusted process. public_phase разделяет train inputs и test-feature inference
+и связывает модель с source revision/digest. Это read-only проверка интерфейса;
+совместный runtime/Sandbox E2E и подтверждение B ещё не выполнены.
 Интерфейс A готов к ToolPort v1; следующие требования к B должны быть подтверждены:
 - public argv из README: train.py --data-dir data --output-dir artifacts --report-dir reports;
 - predict.py --model artifacts/model.json --features data/test_features.csv --output artifacts/predictions.csv;
