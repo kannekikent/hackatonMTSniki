@@ -32,6 +32,8 @@ class MLWorkflow(AnalystWorkflow):
 
     def observe(self, call, result):
         super().observe(call, result)
+        if call.name == "write_file" and call.args.get("path", "").startswith("src/"):
+            self.reads.sampled.discard("artifacts/predictions.csv")
         if (result.ok and call.name == 'read_file' and call.args['path'] == 'artifacts/predictions.csv'
                 and call.args['path'] in self.reads.sampled and self.executed == {k for k, _ in self.commands}):
             self.artifacts.add(call.args['path'])
