@@ -12,6 +12,9 @@ TASK_ID = "dev-analytics-001"
 
 
 def grade(task_id: str, candidate_dir: Path, evaluation_dir: Path) -> dict:
+    if isinstance(task_id,str) and task_id.startswith("final-"):
+        from benchmark.final_grader import grade_final
+        return grade_final(task_id,candidate_dir,evaluation_dir)
     if task_id == "dev-ml-001":
         from benchmark.ml_grader import grade_ml
         return grade_ml(task_id, candidate_dir, evaluation_dir)

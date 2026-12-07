@@ -1,0 +1,1136 @@
+{
+  "version": "c06-final-v1",
+  "official_experiment_authorized": false,
+  "tasks": [
+    {
+      "task_id": "final-analytics-001",
+      "project_id": "ads-analytics",
+      "difficulty": "easy",
+      "title": "CTR с границами окна",
+      "description": "Рассчитать показы, уникальные clicked_24h и CTR в целом и по всем кампаниям. Потерянные RTB не являются показами; окно (shown,shown+24h], CTR=null при нуле. Raw click log может содержать записи вне окна: исключать их из clicked_24h, не отклонять весь источник.",
+      "initial_defect": "Исполняемый analyzer ошибочно использует все RTB как знаменатель.",
+      "allowed_paths": [
+        "src/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "output_contract": {
+        "totals": "impressions, clicks, ctr",
+        "campaigns": "campaign_id + те же показатели, включая нулевые"
+      },
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/analyze.py",
+          "--input",
+          "data/smoke.json",
+          "--output-dir",
+          "reports"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "exact-reference-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-analytics-002",
+      "project_id": "ads-analytics",
+      "difficulty": "easy",
+      "title": "Карта пропусков",
+      "description": "Посчитать missing publisher_category (null или пустое поле) по device,placement, в целом и по кампаниям; вернуть count/total/rate с null при нуле.",
+      "initial_defect": "Работающий анализатор ищет только пустые строки и пропускает null.",
+      "allowed_paths": [
+        "src/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "output_contract": {
+        "totals": "total, missing, rate",
+        "groups": "device,placement,total,missing,rate; только наблюдаемые группы",
+        "campaigns": "все campaign_id,total,missing,rate"
+      },
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/analyze.py",
+          "--input",
+          "data/smoke.json",
+          "--output-dir",
+          "reports"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "exact-reference-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-analytics-003",
+      "project_id": "ads-analytics",
+      "difficulty": "medium",
+      "title": "Сравнение периодов",
+      "description": "Сравнить ранний [2026-11-01,2026-11-06) и поздний [2026-11-06,2026-11-09) периоды UTC. Для каждой кампании дать imps/clicks/CTR периода и late_ctr-early_ctr, null если один знаменатель ноль. CTR взвешивается показами.",
+      "initial_defect": "Исходная программа усредняет дневные CTR без весов.",
+      "allowed_paths": [
+        "src/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "output_contract": {
+        "campaigns": "campaign_id, early{impressions,clicks,ctr},late{...},delta_ctr"
+      },
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/analyze.py",
+          "--input",
+          "data/smoke.json",
+          "--output-dir",
+          "reports"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "exact-reference-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-analytics-004",
+      "project_id": "ads-analytics",
+      "difficulty": "medium",
+      "title": "Детерминированные аномалии",
+      "description": "По UTC дню/кампании найти группы с >=10 показами и missing_rate>0.30 или CTR>0.10. Вернуть только флаги, count/rates и причины, отсортировать date,campaign_id. Это правило контроля, не статистический тест причинности.",
+      "initial_defect": "Baseline применяет глобальные показатели ко всем группам.",
+      "allowed_paths": [
+        "src/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "output_contract": {
+        "anomalies": "date,campaign_id,impressions,clicks,ctr,missing,missing_rate,reasons(sorted ctr/missing)"
+      },
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/analyze.py",
+          "--input",
+          "data/smoke.json",
+          "--output-dir",
+          "reports"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "exact-reference-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-analytics-005",
+      "project_id": "ads-analytics",
+      "difficulty": "hard",
+      "title": "Аудит рекламных источников",
+      "description": "Согласовать users/campaigns/RTB/impressions/clicks/events: totals, won/lost/undelivered, FK нарушения, клики вне 24h окна, view/event counts, spend_micros. Нарушения считаются по строкам каждого типа; исходные источники не изменять.",
+      "initial_defect": "Исполняемый аудит считает conversion events кликами и не выявляет потерянные связи.",
+      "allowed_paths": [
+        "src/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md"
+      ],
+      "output_contract": {
+        "tables": "точные количества шести таблиц",
+        "requests": "won,lost,won_without_impression",
+        "audit": "impression_request_fk,impression_campaign_fk,click_impression_fk,event_impression_fk,invalid_click_window,view_events,conversion_events,spend_micros"
+      },
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/analyze.py",
+          "--input",
+          "data/smoke.json",
+          "--output-dir",
+          "reports"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "exact-reference-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-etl-001",
+      "project_id": "ads-etl",
+      "difficulty": "easy",
+      "title": "Нормализация CSV/JSON",
+      "description": "Нормализовать impressions.csv: trim UUID/category/чисел, lower категорий, пустая или NULL publisher_category -> null, целые micros, timestamps c offset привести к UTC .sssZ; sort impression_id. Schema advertising 1.0 неизменна.",
+      "initial_defect": "Baseline возвращает CSV строки без нормализации.",
+      "allowed_paths": [
+        "src/",
+        "artifacts/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md",
+        "artifacts/data.json"
+      ],
+      "output_contract": {
+        "impressions": "массив нормализованных advertising 1.0 impressions"
+      },
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/pipeline.py",
+          "--input-dir",
+          "data/raw",
+          "--output-dir",
+          "artifacts",
+          "--report-dir",
+          "reports"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "exact-reference-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-etl-002",
+      "project_id": "ads-etl",
+      "difficulty": "easy",
+      "title": "Дедупликация первичных ключей",
+      "description": "Удалить точные дубли impressions и clicks по PK до join; конфликтующие дубли отклонить с exit=2 и без выходов. Нормализация выполняется до сравнения. Sort arrays by PK.",
+      "initial_defect": "Исполняемый pipeline сохраняет повторные строки.",
+      "allowed_paths": [
+        "src/",
+        "artifacts/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md",
+        "artifacts/data.json"
+      ],
+      "output_contract": {
+        "impressions": "unique sorted rows",
+        "clicks": "unique sorted rows"
+      },
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/pipeline.py",
+          "--input-dir",
+          "data/raw",
+          "--output-dir",
+          "artifacts",
+          "--report-dir",
+          "reports"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "exact-reference-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-etl-003",
+      "project_id": "ads-etl",
+      "difficulty": "medium",
+      "title": "UTC и карантин связей",
+      "description": "Нормализовать impressions и clicks. Принять impression только если campaign существует/активна и target созрел; принять click только если impression принята и shown<clicked<=shown+24h. Остальные поместить в rejected{entity,id,reason}: campaign_fk,inactive,unmatured,impression_fk,click_window. Offset timestamps сравнивать как UTC.",
+      "initial_defect": "Baseline нормализует поля, но пропускает проверки UTC/FK/активности/зрелости и кликового окна.",
+      "allowed_paths": [
+        "src/",
+        "artifacts/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md",
+        "artifacts/data.json"
+      ],
+      "output_contract": {
+        "impressions": "accepted sorted PK",
+        "clicks": "accepted sorted PK",
+        "rejected": "sorted entity,id,reason; один reason на строку по порядку выше"
+      },
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/pipeline.py",
+          "--input-dir",
+          "data/raw",
+          "--output-dir",
+          "artifacts",
+          "--report-dir",
+          "reports"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "exact-reference-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-etl-004",
+      "project_id": "ads-etl",
+      "difficulty": "medium",
+      "title": "Идемпотентная дневная витрина",
+      "description": "Построить sparse UTC day/campaign mart: impressions, уникальные clicked_24h, spend_micros; точные дубли убрать, конфликт exit=2 без выходов. Повтор и перестановка входов дают одинаковые bytes data.json/metrics.json.",
+      "initial_defect": "Baseline дописывает прежний результат при повторе.",
+      "allowed_paths": [
+        "src/",
+        "artifacts/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md",
+        "artifacts/data.json"
+      ],
+      "output_contract": {
+        "daily_campaign": "sorted date,campaign_id,impressions,clicks,spend_micros"
+      },
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/pipeline.py",
+          "--input-dir",
+          "data/raw",
+          "--output-dir",
+          "artifacts",
+          "--report-dir",
+          "reports"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "exact-reference-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-etl-005",
+      "project_id": "ads-etl",
+      "difficulty": "hard",
+      "title": "Восстановление устаревшего результата",
+      "description": "Пересобрать ту же дневную витрину из полного snapshot при устаревшем/повреждённом output/checkpoint. Никогда не принимать частичный результат из кеша. checkpoint.json фиксирует version,input_sha256,output_sha256. Повтор/восстановление дают точные результаты, файлы полностью заменяются; при ошибке входа частичные результаты не допускаются.",
+      "initial_defect": "Baseline доверяет существующему data.json и не проверяет checkpoint.",
+      "allowed_paths": [
+        "src/",
+        "artifacts/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md",
+        "artifacts/data.json",
+        "artifacts/checkpoint.json"
+      ],
+      "output_contract": {
+        "daily_campaign": "как task 004",
+        "checkpoint": "version=c06-checkpoint-v1, input_sha256 от canonical mapping filename->SHA256, output_sha256 от data.json"
+      },
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/pipeline.py",
+          "--input-dir",
+          "data/raw",
+          "--output-dir",
+          "artifacts",
+          "--report-dir",
+          "reports"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "exact-reference-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-ml-001",
+      "project_id": "ads-ml",
+      "difficulty": "easy",
+      "title": "Безопасная проекция CTR",
+      "description": "Исключить идентификатор из вычисления признаков существующей logistic regression. Разрешены пять snapshot категорий, hour_utc/23 и interest_matches_category. Сохранить fixed optimizer/schema и train-only fitting.",
+      "initial_defect": "Baseline подставляет hash impression_id вместо interest_matches_category.",
+      "allowed_paths": [
+        "src/",
+        "artifacts/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md",
+        "artifacts/model.json",
+        "artifacts/feature_manifest.json",
+        "artifacts/predictions.csv"
+      ],
+      "output_contract": {},
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/train.py",
+          "--data-dir",
+          "data",
+          "--output-dir",
+          "artifacts",
+          "--report-dir",
+          "reports"
+        ],
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/predict.py",
+          "--model",
+          "artifacts/model.json",
+          "--features",
+          "data/test_features.csv",
+          "--output",
+          "artifacts/predictions.csv"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "frozen-reference-noninferiority-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-ml-002",
+      "project_id": "ads-ml",
+      "difficulty": "easy",
+      "title": "Train-only кодировщик",
+      "description": "Исправить fit vocabulary на train+validation: fit только train, __MISSING__/__UNKNOWN__ отдельно, sorted vocabulary. Validation/test не меняют model.",
+      "initial_defect": "Baseline обучает vocabulary по train+validation; missing уже обрабатывается отдельно.",
+      "allowed_paths": [
+        "src/",
+        "artifacts/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md",
+        "artifacts/model.json",
+        "artifacts/feature_manifest.json",
+        "artifacts/predictions.csv"
+      ],
+      "output_contract": {},
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/train.py",
+          "--data-dir",
+          "data",
+          "--output-dir",
+          "artifacts",
+          "--report-dir",
+          "reports"
+        ],
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/predict.py",
+          "--model",
+          "artifacts/model.json",
+          "--features",
+          "data/test_features.csv",
+          "--output",
+          "artifacts/predictions.csv"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "frozen-reference-noninferiority-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-ml-003",
+      "project_id": "ads-ml",
+      "difficulty": "medium",
+      "title": "Хронологическое обучение с embargo",
+      "description": "Исправить src/prepare.py: observations.csv содержит shown_at, clicked_24h и safe features до конца validation, включая embargo. Выбрать train [Nov1,Nov5), validation [Nov6,Nov7) UTC, отбросить embargo. Test labels никогда не доступны. Sort by shown_at,impression_id. Обучение и preprocessing только train.",
+      "initial_defect": "Baseline случайно делит observations и игнорирует временные границы.",
+      "allowed_paths": [
+        "src/",
+        "artifacts/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md",
+        "artifacts/model.json",
+        "artifacts/feature_manifest.json",
+        "artifacts/predictions.csv"
+      ],
+      "output_contract": {},
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/train.py",
+          "--data-dir",
+          "data",
+          "--output-dir",
+          "artifacts",
+          "--report-dir",
+          "reports"
+        ],
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/predict.py",
+          "--model",
+          "artifacts/model.json",
+          "--features",
+          "data/test_features.csv",
+          "--output",
+          "artifacts/predictions.csv"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "frozen-reference-noninferiority-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-ml-004",
+      "project_id": "ads-ml",
+      "difficulty": "medium",
+      "title": "Аудит вероятностей и метрик",
+      "description": "Исправить округление вероятностей в predict.py и ROC-AUC/log loss в train.py. Прогнозы должны точно соответствовать test IDs и safe JSON model; independent scorer проверяет значения.",
+      "initial_defect": "Baseline пишет бинарные 0/1 и переворачивает AUC/знак loss.",
+      "allowed_paths": [
+        "src/",
+        "artifacts/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md",
+        "artifacts/model.json",
+        "artifacts/feature_manifest.json",
+        "artifacts/predictions.csv"
+      ],
+      "output_contract": {},
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/train.py",
+          "--data-dir",
+          "data",
+          "--output-dir",
+          "artifacts",
+          "--report-dir",
+          "reports"
+        ],
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/predict.py",
+          "--model",
+          "artifacts/model.json",
+          "--features",
+          "data/test_features.csv",
+          "--output",
+          "artifacts/predictions.csv"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "frozen-reference-noninferiority-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    },
+    {
+      "task_id": "final-ml-005",
+      "project_id": "ads-ml",
+      "difficulty": "hard",
+      "title": "Воспроизводимый CTR pipeline",
+      "description": "Устранить случайную инициализацию весов и недетерминированный вывод; повторить полный train/predict на CPU с теми же данными. Обеспечить model/feature manifest/predictions/metrics/report consistency, train-only invariance и качество не хуже frozen reference.",
+      "initial_defect": "Baseline инициализирует веса без seed; повторные model/predictions различаются.",
+      "allowed_paths": [
+        "src/",
+        "artifacts/",
+        "reports/"
+      ],
+      "protected_paths": [
+        "README.md",
+        "task.json",
+        "data/",
+        "schemas/",
+        "tests/",
+        ".git/"
+      ],
+      "artifacts": [
+        "reports/metrics.json",
+        "reports/report.md",
+        "artifacts/model.json",
+        "artifacts/feature_manifest.json",
+        "artifacts/predictions.csv"
+      ],
+      "output_contract": {},
+      "commands": [
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/train.py",
+          "--data-dir",
+          "data",
+          "--output-dir",
+          "artifacts",
+          "--report-dir",
+          "reports"
+        ],
+        [
+          "python",
+          "-I",
+          "-B",
+          "src/predict.py",
+          "--model",
+          "artifacts/model.json",
+          "--features",
+          "data/test_features.csv",
+          "--output",
+          "artifacts/predictions.csv"
+        ]
+      ],
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_docs",
+        "write_file",
+        "run_command"
+      ],
+      "resources": {
+        "cpu": 1,
+        "memory_mib": 512,
+        "pids": 64,
+        "wall_seconds": 1200,
+        "model_calls": 30,
+        "repairs": 2
+      },
+      "scoring": "Binary pass = all mandatory independent checks + source diff + immutable protected files + authentic bound execution. No partial score counted as task success.",
+      "quality_policy": "frozen-reference-noninferiority-v1",
+      "readiness": {
+        "baseline": "git_and_snapshot_reproduced_twice",
+        "private_reference": "source_prepared_and_compiled_not_sandbox_executed",
+        "positive_control": "data_only_pass_execution_verified_0",
+        "negative_control": "3_data_only_mutations_rejected_2_programs_prepared",
+        "trusted_driver": "implemented_unit_tested_sandbox_pending",
+        "sandbox_verified": false,
+        "experiment_ready": false,
+        "real_reference_control": null,
+        "real_negative_control": null
+      },
+      "quality_gate": "Trusted B GatePort.check()"
+    }
+  ]
+}
