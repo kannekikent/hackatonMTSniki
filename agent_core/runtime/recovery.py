@@ -15,7 +15,7 @@ SAFE_CODES = DECODE_ERRORS | TOOL_ERRORS | frozenset({
     "incomplete_file_content", "invalid_read_metadata", "noncontiguous_file_read", "source_read_limit_exceeded",
     "research_required", "unverified_import", "invalid_python_syntax", "incomplete_python_source",
     "baseline_source_reused", "unchanged_failed_source", "report_instead_of_source_repair",
-    "public_artifact_consistency_failed", "patch_context_mismatch",
+    "public_artifact_consistency_failed", "patch_context_mismatch", "repeated_failed_patch",
     "generated_artifact_required", "unsupported_public_command", "execution_not_verified",
     "command_failed", "unsupported_cwd", "unsupported_command", "invalid_arguments", "artifacts_unavailable",
     "dataset_sample_budget_exceeded", "repeated_failed_command", "analyst_prerequisites_not_met",

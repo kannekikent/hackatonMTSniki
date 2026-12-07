@@ -31,7 +31,8 @@ FUNCTIONS[-1]["description"] = (
 FUNCTIONS.append({"name": "replace_source",
     "description": "Replace one exact unique span in a fully inspected public Python source. Runtime validates the complete result and writes through ToolPort.",
     "parameters": {"type": "object", "properties": {
-        "path": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"}},
+        "path": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"},
+        "source_sha256": {"type": "string"}},
         "required": ["path", "old", "new"]}})
 
 

@@ -153,3 +153,28 @@ source and report substitution have distinct fixed codes.
 The shared repair budget is `min(context.max_repairs,5)`, with normal default
 2. Experimental 5 is opt-in by the trusted caller. `max_calls` and timeout
 are unchanged. A passing independent gate still controls final acceptance.
+# CONTEXT-AND-PATCH-FIX
+
+When the next request approaches the existing 65536-byte context limit, the
+runtime starts a fresh valid model history from trusted state: current profile,
+original task, accepted plan, complete public read evidence (paths and hashes),
+available current source, current phase, most recent relevant diagnostic,
+prerequisite status and remaining model calls. Prior native pairs are removed
+together; no orphan function response or stale functions_state_id is copied.
+The trusted ReadTracker, tool results, budget, candidate and independent gate
+state remain unchanged. If even the rebuilt request cannot fit, it fails closed.
+The gateway measures encoded request bytes before every SDK call and emits
+bounded category counts on overflow. This is context management, not proof of
+candidate correctness.
+
+Once public commands and required artifacts are verified for the current
+source, the runtime invokes the independent gate without another model request.
+The existing frozen receipt and no-post-pass-mutation rule remain. A negative
+gate consumes the shared repair budget and returns only sanitized gate hints.
+
+replace_source may include source_sha256. The runtime distinguishes zero,
+multiple, stale revision and incompatible format; feedback gives a bounded
+match count and latest source, with guarded full write_file as fallback.
+Identical rejected patches are not retried indefinitely. B must approve any
+new operator-visible diagnostic fields before storing them; raw HTTP bodies,
+exception messages and credentials are never sent to the model.
