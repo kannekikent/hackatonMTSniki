@@ -186,6 +186,7 @@ class FailureDiagnostics:
         self.failed_checks = set()
         self.runtime_errors = deque(maxlen=MAX_RUNTIME_ERRORS)
         self.omitted_runtime_errors = 0
+        self.runtime_status = deque(maxlen=MAX_RUNTIME_ERRORS)
 
     def append(self, entry):
         if len(self.tools) >= MAX_TOOL_CALLS:
@@ -213,6 +214,10 @@ class FailureDiagnostics:
             self.omitted_runtime_errors += 1
         self.runtime_errors.append(event)
 
+    def status(self, event):
+        # The controller passes normalized context and transport counters only.
+        self.runtime_status.append(event)
+
     def gate(self, receipt):
         self.failed_checks.update(check.name for check in receipt.checks
                                   if not check.passed and check.name in PUBLIC_HINTS)
@@ -228,6 +233,8 @@ class FailureDiagnostics:
         if self.runtime_errors:
             payload["runtime"] = list(self.runtime_errors)
             payload["omitted_runtime_errors"] = self.omitted_runtime_errors
+        if self.runtime_status:
+            payload["runtime_status"] = list(self.runtime_status)
         if checkout is not None and candidate is not None:
             paths = changed_source_paths(checkout, candidate, self.flow)
             payload["unverified_diff"] = line_diff(checkout, candidate, (*paths, *self.flow.artifacts))

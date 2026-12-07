@@ -18,7 +18,7 @@ from contracts.types import AgentOutcome, EventKind, Role, RunContext, Status, T
 from failure_diagnostics import FailureDiagnostics, LOG as DIAGNOSTICS_LOG, maintain
 from gate import TrustedGate, prepare_publication
 from project_flow import ETL, FLOWS, ML
-from runtime_diagnostics import AGENT_ERRORS, ROUTING_ERRORS, runtime_fields
+from runtime_diagnostics import AGENT_ERRORS, ROUTING_ERRORS, runtime_fields, runtime_status_fields
 from sandbox import SandboxError, kill_process
 from tool_feedback import TOOL_NAMES, command_diagnostic, public_preflight
 from worker import LostLease, append_event
@@ -192,8 +192,15 @@ def agent_event(queue, job, message, *, expected_role=Role.ANALYST, max_model_at
             safe = usage_fields(data)
         elif kind == EventKind.STATUS:
             routing = routing_fields(data.get("routing"))
+            safe = runtime_status_fields(data)
             if routing:
                 safe["routing"] = routing
+            elif safe.get("history_reset"):
+                event_message = "Trusted context compacted."
+            elif "context_bytes" in safe:
+                event_message = "Model context limit reached."
+            elif "transport_category" in safe:
+                event_message = "Provider transport error."
         elif kind == EventKind.ERROR:
             diagnostic = runtime_fields(data.get("runtime"), max_model_attempts=max_model_attempts,
                                         max_repairs=max_repairs)
@@ -243,11 +250,16 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard, *, diagnos
             elif action == "emit":
                 event_data = agent_event(queue, job, message, expected_role=gate.flow.role,
                                          max_model_attempts=context.max_calls, max_repairs=context.max_repairs)
-                if diagnostics is not None and message["kind"] == EventKind.ERROR:
-                    if "runtime" in event_data:
-                        diagnostics.runtime(event_data["runtime"])
-                    elif "name" in event_data:
-                        diagnostics.append({**event_data, "stage": "agent_preflight", "ok": False})
+                if diagnostics is not None:
+                    if message["kind"] == EventKind.ERROR:
+                        if "runtime" in event_data:
+                            diagnostics.runtime(event_data["runtime"])
+                        elif "name" in event_data:
+                            diagnostics.append({**event_data, "stage": "agent_preflight", "ok": False})
+                    elif message["kind"] == EventKind.STATUS:
+                        status = {key: value for key, value in event_data.items() if key != "routing"}
+                        if status:
+                            diagnostics.status(status)
                 result = {}
             elif action == "gate":
                 if not queue.advance(job, Status.VALIDATING):

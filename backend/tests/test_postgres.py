@@ -311,6 +311,64 @@ class PostgresTests(TestCase):
         self.assertEqual(record["runtime"], expected[-MAX_RUNTIME_ERRORS:])
         self.assertEqual(record["omitted_runtime_errors"], len(expected) - MAX_RUNTIME_ERRORS)
 
+    def test_context_patch_and_transport_diagnostics_round_trip(self):
+        task_id = self.create()
+        job = self.queue.claim(FIXTURE_ID)
+        self.assertTrue(self.queue.advance(job, Status.RUNNING))
+        context = RunContext(str(job.run_id), job.task, "a" * 40, max_repairs=5)
+        operator = FailureDiagnostics()
+        process = Mock()
+        process.poll.return_value = 0
+        private = "synthetic sensitive content"
+        statuses = [
+            {"context_bytes": 70000, "context_categories": {"user": 60000, "functions": 2000}},
+            {"context_bytes": 40000, "context_categories": {"old_history": 70000, "sources": 17000},
+             "history_reset": True},
+            {"transport_category": "protocol"},
+        ]
+        patch_runtime = {
+            "code": "patch_context_mismatch", "stage": "tool_validation", "reason": "multiple_matches",
+            "match_count": 2, "current_source_sha256": sha256(b"public source bytes").hexdigest(),
+        }
+        terminal = {"code": "repeated_failed_patch", "stage": "tool_validation"}
+        messages = [
+            {"action": "emit", "kind": "status", "data": {"context_bytes": 70000,
+             "context_categories": {"user": 60000, "functions": 2000, private: 5}, "body": private}},
+            {"action": "emit", "kind": "status", "data": {"context_bytes": 40000, "history_reset": True,
+             "categories": {"old_history": 70000, "sources": 17000, "diagnostic": private}}},
+            {"action": "emit", "kind": "status", "data": {"transport_category": "protocol", "http_body": private}},
+            {"action": "emit", "kind": "error", "data": {
+                "runtime": patch_runtime | {"current_source": private, "old": private, "new": private},
+            }},
+            {"action": "emit", "kind": "error", "data": {"runtime": terminal, "raw": private}},
+            {"action": "outcome", "result": {"succeeded": False, "role": None,
+             "receipt_id": None, "report_path": None, "error": terminal["code"]}},
+        ]
+        for message in messages[:-1]:
+            message["message"] = private
+        with patch("controller.subprocess.Popen", return_value=process), \
+                patch("controller.agent_messages", return_value=iter(messages)), patch("controller.send"):
+            outcome = invoke_agent(Path("unused"), context, Mock(), Mock(), self.queue, job, lambda: None,
+                                   diagnostics=operator)
+        self.assertEqual(outcome.error, terminal["code"])
+        self.assertEqual(self.queue.finish_failure(job, outcome.error), Status.FAILED)
+        self.assertEqual(self.run_view(job.run_id)["result"]["error"], terminal["code"])
+        response = self.client.get(f"/api/v1/runs/{job.run_id}/events?after=2")
+        self.assertEqual(response.status_code, 200)
+        items = response.json()["items"]
+        self.assertEqual([item["data"] for item in items[:-1]], [
+            *statuses, {"error": patch_runtime["code"], "runtime": patch_runtime},
+            {"error": terminal["code"], "runtime": terminal},
+        ])
+        self.assertNotIn(private, response.text)
+        with TemporaryDirectory() as external:
+            state = Path(external)
+            operator.save(state, task_id, job.run_id, outcome.error)
+            log = (state / DIRECTORY / f"unverified-{job.run_id}.json").read_text()
+        self.assertNotIn(private, log)
+        self.assertEqual(json.loads(log)["runtime_status"], statuses)
+        self.assertEqual(json.loads(log)["runtime"], [patch_runtime, terminal])
+
     def test_public_command_and_repair_metadata_round_trip(self):
         from test_public_repair import ASSERTION, SECRET
 
