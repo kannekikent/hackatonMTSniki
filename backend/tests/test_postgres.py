@@ -24,6 +24,8 @@ from main import app
 from migrate import migrate
 from projects import FIXTURE_ID
 from runtime_diagnostics import AGENT_ERRORS
+from sandbox import Execution
+from workspace import PUBLIC_TESTS, WorkspaceTools
 from worker import LostLease, Queue, acquire_worker, tick
 
 
@@ -308,6 +310,53 @@ class PostgresTests(TestCase):
         self.assertEqual(record["error"], terminal["code"])
         self.assertEqual(record["runtime"], expected[-MAX_RUNTIME_ERRORS:])
         self.assertEqual(record["omitted_runtime_errors"], len(expected) - MAX_RUNTIME_ERRORS)
+
+    def test_public_command_and_repair_metadata_round_trip(self):
+        from test_public_repair import ASSERTION, SECRET
+
+        task_id = self.create()
+        job = self.queue.claim(FIXTURE_ID)
+        self.assertTrue(self.queue.advance(job, Status.RUNNING))
+        context = RunContext(str(job.run_id), job.task, "a" * 40, max_repairs=5)
+        box = Mock()
+        box.execute.return_value = Execution(1, ASSERTION + SECRET, {})
+        tools = WorkspaceTools(Path("/candidate"), ("src/",), box)
+        operator = FailureDiagnostics()
+        process = Mock()
+        process.poll.return_value = 0
+        request = {"name": "run_command", "args": {"argv": ["python", *PUBLIC_TESTS],
+                                                   "cwd": ".", "timeout_s": 10}}
+        fixed = {"code": "public_artifact_consistency_failed", "phase": "execution",
+                 "stage": "tool_result", "correction_attempt": 5, "correction_limit": 5}
+        messages = [
+            {"action": "tool", "request": request},
+            {"action": "emit", "kind": "tool_finished", "data": {
+                "name": "run_command", "ok": False, "public_diagnostic": {"actual": SECRET}}},
+            {"action": "emit", "kind": "error", "message": SECRET,
+             "data": {"runtime": fixed, "public_mismatch": {"actual": SECRET}}},
+            {"action": "outcome", "result": {"succeeded": False, "role": None,
+                                            "receipt_id": None, "report_path": None, "error": fixed["code"]}},
+        ]
+        with patch("controller.subprocess.Popen", return_value=process), \
+                patch("controller.agent_messages", return_value=iter(messages)), patch("controller.send") as send:
+            outcome = invoke_agent(Path("unused"), context, tools, Mock(), self.queue, job, lambda: None,
+                                   diagnostics=operator)
+        self.assertEqual(send.call_args_list[0].args[1]["max_repairs"], 5)
+        result = send.call_args_list[1].args[1]["data"]
+        self.assertEqual(result["public_diagnostic"], {"visibility": "public", "test_path": "tests/test_analysis.py",
+                         "test_name": "test_counts_delivered_rows", "expected": 3, "actual": 2})
+        self.assertEqual(self.queue.finish_failure(job, outcome.error), Status.FAILED)
+        self.assertEqual(self.run_view(job.run_id)["result"]["error"], fixed["code"])
+        response = self.client.get(f"/api/v1/runs/{job.run_id}/events?after=2")
+        self.assertEqual(response.status_code, 200)
+        items = response.json()["items"]
+        self.assertEqual([item["data"] for item in items[:3]], [
+            {"name": "run_command", **result}, {"name": "run_command", "ok": False},
+            {"error": fixed["code"], "runtime": fixed},
+        ])
+        self.assertNotIn(SECRET, response.text)
+        self.assertEqual(operator.tools[0]["public_diagnostic"], result["public_diagnostic"])
+        self.assertEqual(self.task(task_id)["status"], "failed")
 
     def test_fake_success_does_not_publish_ready_and_failure_is_sanitized(self):
         first = self.create()

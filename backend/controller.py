@@ -20,7 +20,7 @@ from gate import TrustedGate, prepare_publication
 from project_flow import ETL, FLOWS, ML
 from runtime_diagnostics import AGENT_ERRORS, ROUTING_ERRORS, runtime_fields
 from sandbox import SandboxError, kill_process
-from tool_feedback import TOOL_NAMES, public_preflight
+from tool_feedback import TOOL_NAMES, command_diagnostic, public_preflight
 from worker import LostLease, append_event
 from workspace import PROJECT_ID, ROOT, WorkspaceTools, clone_candidate
 
@@ -163,7 +163,8 @@ def send(process, body):
     process.stdin.flush()
 
 
-def agent_event(queue, job, message, *, expected_role=Role.ANALYST, max_model_attempts=RunContext.max_calls):
+def agent_event(queue, job, message, *, expected_role=Role.ANALYST, max_model_attempts=RunContext.max_calls,
+                max_repairs=RunContext.max_repairs):
     kind = EventKind(message["kind"])
     data = message["data"]
     if not isinstance(data, dict):
@@ -194,7 +195,8 @@ def agent_event(queue, job, message, *, expected_role=Role.ANALYST, max_model_at
             if routing:
                 safe["routing"] = routing
         elif kind == EventKind.ERROR:
-            diagnostic = runtime_fields(data.get("runtime"), max_model_attempts=max_model_attempts)
+            diagnostic = runtime_fields(data.get("runtime"), max_model_attempts=max_model_attempts,
+                                        max_repairs=max_repairs)
             routing = routing_fields(data.get("routing"), limit_event=True)
             if diagnostic:
                 event_message = diagnostic["code"]
@@ -228,6 +230,11 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard, *, diagnos
             if action == "tool":
                 request = ToolCall(**message["request"])
                 tool_result = tools.call(request)
+                if (command := command_diagnostic(request, tool_result)):
+                    with queue.db.transaction():
+                        queue._lock_active(job)
+                        append_event(queue.db, job.run_id, EventKind.ERROR.value, command["error"],
+                                     {"name": "run_command", **command})
                 if diagnostics is not None:
                     diagnostics.tool(request, tool_result)
                 result = asdict(tool_result)
@@ -235,7 +242,7 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard, *, diagnos
                 result = {"cancelled": tools.cancelled()}
             elif action == "emit":
                 event_data = agent_event(queue, job, message, expected_role=gate.flow.role,
-                                         max_model_attempts=context.max_calls)
+                                         max_model_attempts=context.max_calls, max_repairs=context.max_repairs)
                 if diagnostics is not None and message["kind"] == EventKind.ERROR:
                     if "runtime" in event_data:
                         diagnostics.runtime(event_data["runtime"])
@@ -339,7 +346,8 @@ def publish(queue, job, receipt, commit, files, guard):
             raise RunInterrupted("run_deadline")
 
 
-def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int, *, project_id=PROJECT_ID):
+def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int, *,
+              project_id=PROJECT_ID, max_repairs=RunContext.max_repairs):
     maintain(state)
     queue.recover()
     job = queue.claim(project_id)
@@ -363,7 +371,7 @@ def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int,
         gate = TrustedGate(candidate, evaluation, area, job.task.allowed_paths, sandbox, guard,
                            project_id=project_id, run_id=job.run_id, task_id=job.task.task_id,
                            progress=lambda phase, stage: record_ml_progress(queue, job, phase, stage))
-        context = replace(job.context(), timeout_s=timeout)
+        context = replace(job.context(), timeout_s=timeout, max_repairs=max_repairs)
         outcome = invoke_agent(executable, context, tools, gate, queue, job, guard,
                                diagnostics=diagnostics)
         if not outcome.succeeded:

@@ -6,7 +6,7 @@ from runtime_diagnostics import AGENT_ERRORS, runtime_fields
 
 class RuntimeDiagnosticsTests(TestCase):
     def test_preserve_all_fixed_codes_from_the_agreed_release(self):
-        self.assertEqual(len(AGENT_ERRORS), 79)
+        self.assertEqual(len(AGENT_ERRORS), 84)
         self.assertTrue({"unknown_tool", "invalid_tool_path", "protected_tool_path",
                          "empty_model_response", "runtime_error", "tool_not_available",
                          "discovery_step_required"} <= AGENT_ERRORS)
@@ -33,3 +33,11 @@ class RuntimeDiagnosticsTests(TestCase):
         for payload in (None, [], {"code": ["unknown_tool"]}, {"code": "unknown_tool: path"}):
             with self.subTest(payload=payload):
                 self.assertEqual(runtime_fields(payload, max_model_attempts=30), {})
+
+
+    def test_explicit_repair_budget_accepts_five_but_never_six(self):
+        repair = {"code": "patch_context_mismatch", "correction_limit": 5, "correction_attempt": 5}
+        self.assertEqual(runtime_fields(repair, max_model_attempts=30), {"code": repair["code"]})
+        self.assertEqual(runtime_fields(repair, max_model_attempts=30, max_repairs=5), repair)
+        self.assertEqual(runtime_fields(repair | {"correction_attempt": 6}, max_model_attempts=30, max_repairs=10),
+                         {"code": repair["code"], "correction_limit": 5})

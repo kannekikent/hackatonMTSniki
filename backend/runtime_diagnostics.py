@@ -1,6 +1,10 @@
 """Public diagnostic fields accepted from the trusted Agent Core event stream."""
 
+from contracts.types import RunContext
 from tool_feedback import TOOL_NAMES
+
+
+MAX_REPAIRS = 5
 
 
 ROUTING_ERRORS = frozenset({
@@ -11,7 +15,7 @@ ROUTING_ERRORS = frozenset({
     "routing_ambiguous_task",
 })
 
-# Mirror SAFE_CODES/STAGES from agent_core/runtime/recovery.py at fc327f2.
+# Mirror SAFE_CODES/STAGES from agent_core/runtime/recovery.py at c76fbf9.
 # Keep the boundary local so a different Agent Core checkout cannot widen it.
 AGENT_ERRORS = ROUTING_ERRORS | frozenset({
     "access_denied", "ambiguous_task", "analyst_prerequisites_not_met", "api_error",
@@ -32,6 +36,8 @@ AGENT_ERRORS = ROUTING_ERRORS | frozenset({
     "transport_or_tls_error", "unknown_tool", "unsupported_command", "unsupported_cwd",
     "unsupported_project", "unsupported_public_command", "unsupported_task", "unverified_import",
     "write_outside_allowed_paths",
+    "baseline_source_reused", "unchanged_failed_source", "report_instead_of_source_repair",
+    "public_artifact_consistency_failed", "patch_context_mismatch",
 })
 
 RUNTIME_ENUMS = {
@@ -47,7 +53,7 @@ RUNTIME_ENUMS = {
 }
 
 
-def runtime_fields(data, *, max_model_attempts):
+def runtime_fields(data, *, max_model_attempts, max_repairs=RunContext.max_repairs):
     if not isinstance(data, dict):
         return {}
     code = data.get("code")
@@ -61,12 +67,13 @@ def runtime_fields(data, *, max_model_attempts):
             safe[key] = value
     if type(data.get("recoverable")) is bool:
         safe["recoverable"] = data["recoverable"]
-    for key, maximum in (("correction_limit", 2), ("correction_attempt", 2),
+    repair_cap = min(max_repairs, MAX_REPAIRS)
+    for key, maximum in (("correction_limit", repair_cap), ("correction_attempt", repair_cap),
                          ("model_attempts", max_model_attempts)):
         value = data.get(key)
         if type(value) is int and 0 <= value <= maximum:
             safe[key] = value
-    if safe.get("correction_attempt", 0) > safe.get("correction_limit", 2):
+    if safe.get("correction_attempt", 0) > safe.get("correction_limit", repair_cap):
         del safe["correction_attempt"]
     if "tool_name" in data and data["tool_name"] in (None, *TOOL_NAMES):
         safe["tool_name"] = data["tool_name"]
