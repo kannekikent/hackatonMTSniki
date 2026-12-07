@@ -3,6 +3,7 @@
 from dataclasses import asdict, replace
 import json
 import re
+import hashlib
 
 from contracts.types import (
     AgentOutcome, Check, Event, EventKind, GatePort, GateReceipt, Role,
@@ -16,6 +17,7 @@ from .feedback import repair_feedback
 from .reading import ReadTracker
 from .recovery import DECODE_ERRORS, TOOL_ERRORS, safe_code, correction_hint
 from .execution import ExecutionController
+from .context import compact
 from agent_core.agents.analyst.workflow import AnalystWorkflow, PLAN_FUNCTION, PLAN_SCHEMA
 from agent_core.agents.profiles import project_profile
 from agent_core.agents.routing import classify, ROUTING_FUNCTION, ROUTING_FUNCTIONS
@@ -47,6 +49,9 @@ class AgentRuntime:
         corrections = 0
         max_repairs = 0
         discovery_started = False
+        implementation_steps = []
+        latest_feedback = None
+        failed_patches = set()
         stage, phase = "initialization", "initialization"
         reads = ReadTracker()
         workflow = self._workflow(context, reads)
@@ -71,10 +76,11 @@ class AgentRuntime:
             safe_emit(Event(EventKind.ERROR, safe_code(code), {"runtime": data}))
 
         def correct(code, messages, available, tool_name=None):
-            nonlocal corrections
+            nonlocal corrections, latest_feedback
             if repairs + corrections >= max_repairs:
                 return False
             corrections += 1
+            latest_feedback = {"error": safe_code(code), "hint": correction_hint(code)}
             diagnose(code, recoverable=True, tool_name=tool_name)
             messages.extend([
                 {"role": "assistant", "content": "The runtime rejected the preceding response before execution."},
@@ -182,6 +188,7 @@ class AgentRuntime:
                                 continue
                             raise AgentError("invalid_implementation_plan") from None
                         workflow.planned = True
+                        implementation_steps = steps
                         safe_emit(Event(EventKind.PLAN, "Implementation plan accepted after research",
                                         {"steps": steps, "phase": "implementation"}))
                         if self.read_only:
@@ -218,7 +225,8 @@ class AgentRuntime:
                             diagnose(code, recoverable=True, tool_name=automatic.name)
                             safe_emit(Event(EventKind.REPAIR, "Public verification requires source repair",
                                             {"attempt": repairs + corrections}))
-                            messages.append({"role": "user", "content": execution.failure(automatic, result)})
+                            latest_feedback = execution.failure(automatic, result)
+                            messages.append({"role": "user", "content": latest_feedback})
                         continue
                 if (execution and not execution.repair_required and workflow.ready()
                         and hasattr(workflow, "verify_artifacts")):
@@ -228,11 +236,35 @@ class AgentRuntime:
                             raise AgentError("public_artifact_consistency_failed")
                         corrections += 1
                         diagnose("public_artifact_consistency_failed", recoverable=True, tool_name="read_file")
-                        messages.append({"role": "user", "content": execution.failure(
-                            ToolCall("read_file", {"path": REPORT_PATH}), verified)})
+                        latest_feedback = execution.failure(ToolCall("read_file", {"path": REPORT_PATH}), verified)
+                        messages.append({"role": "user", "content": latest_feedback})
                         safe_emit(Event(EventKind.REPAIR, "Public artifact consistency requires repair",
                                         {"attempt": repairs + corrections}))
                         continue
+                if execution and workflow.ready() and not execution.repair_required:
+                    stage, phase = "gate_check", "finalization"
+                    budget.check(tools.cancelled)
+                    try:
+                        receipt = gate.check()
+                    except Exception:
+                        raise AgentError("gate_unavailable") from None
+                    budget.check(tools.cancelled)
+                    self._validate_receipt(receipt)
+                    safe_emit(Event(EventKind.GATE, "Candidate checked", {"passed": receipt.passed,
+                        "checks": len(receipt.checks), "repair_attempt": repairs}))
+                    if receipt.passed:
+                        return AgentOutcome(True, role, receipt.receipt_id, REPORT_PATH,
+                            {**budget.metrics(), "repairs": float(repairs), "corrections": float(corrections)})
+                    if repairs + corrections >= max_repairs:
+                        raise AgentError("gate_failed")
+                    repairs += 1
+                    workflow.gate_failed()
+                    execution.repair_required = True
+                    execution.failed_sources = {p: execution.source(p) for p in workflow.source_paths}
+                    latest_feedback = repair_feedback(receipt)
+                    safe_emit(Event(EventKind.REPAIR, "Bounded repair requested", {"attempt": repairs}))
+                    messages.append({"role": "user", "content": json.dumps(latest_feedback)})
+                    continue
                 active_functions = functions
                 if workflow and not workflow.planned:
                     active_functions = [f for f in functions if f["name"] in ("read_file", "list_files", "search_docs")]
@@ -245,6 +277,15 @@ class AgentRuntime:
                         "Next mandatory research page, before any final answer: invoke read_file with "
                         + json.dumps(guided_read) + ". These are public project prerequisites. Do not change the path/offset."})
                 stage = "discovery_model" if phase == "discovery" else "execution_model"
+                if workflow and workflow.planned and not self.read_only:
+                    try:
+                        messages, summary = compact(messages, active_functions, workflow, context.task,
+                            implementation_steps, phase, latest_feedback, budget,
+                            self.gateway.settings.max_context_bytes)
+                    except ValueError:
+                        raise AgentError("context_limit_exceeded") from None
+                    if summary:
+                        safe_emit(Event(EventKind.STATUS, "Trusted context compacted", summary))
                 try:
                     reply = self._complete(messages, active_functions, role, budget, safe_emit, tools,
                                            function_name="read_file" if guided_read else None)
@@ -264,7 +305,8 @@ class AgentRuntime:
                     dispatched = False
                     if execution and call.name == "replace_source":
                         args = call.args
-                        if (not isinstance(args, dict) or set(args) != {"path", "old", "new"}
+                        if (not isinstance(args, dict) or not {"path", "old", "new"} <= set(args)
+                                or not set(args) <= {"path", "old", "new", "source_sha256"}
                                 or args.get("path") not in workflow.source_paths
                                 or not isinstance(args.get("old"), str) or not isinstance(args.get("new"), str)
                                 or not args["old"] or len(args["old"].encode("utf-8")) > 8192
@@ -273,8 +315,26 @@ class AgentRuntime:
                                 continue
                             raise AgentError("invalid_tool_arguments")
                         current = execution.source(args["path"])
-                        if current is None or current.decode("utf-8").count(args["old"]) != 1:
+                        digest = hashlib.sha256(current or b"").hexdigest()
+                        matches = current.decode("utf-8").count(args["old"]) if current is not None else 0
+                        reason = ("incompatible_format" if "source_sha256" in args and
+                                  (not isinstance(args["source_sha256"], str) or
+                                   re.fullmatch(r"[a-f0-9]{64}", args["source_sha256"]) is None)
+                                  else "stale_source_revision" if "source_sha256" in args and args["source_sha256"] != digest
+                                  else "zero_matches" if matches == 0 else "multiple_matches" if matches > 1 else None)
+                        if reason:
+                            fingerprint = (args["path"], args["old"], args["new"], digest)
+                            if fingerprint in failed_patches:
+                                raise AgentError("repeated_failed_patch")
+                            failed_patches.add(fingerprint)
+                            patch_feedback = {"error": "patch_context_mismatch", "reason": reason,
+                                "match_count": min(matches, 1000), "path": args["path"],
+                                "current_source_sha256": digest,
+                                "current_source": current.decode("utf-8") if current is not None else None,
+                                "fallback": "Use guarded write_file with the complete current Python source."}
                             if correct("patch_context_mismatch", messages, active_functions, call.name):
+                                latest_feedback = patch_feedback
+                                messages.append({"role": "user", "content": json.dumps(patch_feedback)})
                                 continue
                             raise AgentError("patch_context_mismatch")
                         call = ToolCall("write_file", {"path": args["path"],

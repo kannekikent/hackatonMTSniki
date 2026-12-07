@@ -52,7 +52,7 @@ class ExecutionController:
                       "path": path, "repair": "Edit the implementation. Runtime will rerun public verification after a changed source write."}
         if type(data.get("exit_code")) is int:
             diagnostic["exit_code"] = data["exit_code"]
-        if data.get("exception_type") in {"SyntaxError", "IndentationError", "TabError", "KeyError", "TypeError", "ValueError", "AssertionError", "ImportError", "NameError", "FileNotFoundError"}:
+        if data.get("exception_type") in {"SyntaxError", "IndentationError", "TabError", "KeyError", "TypeError", "ValueError", "AssertionError", "ImportError", "ModuleNotFoundError", "NameError", "FileNotFoundError"}:
             diagnostic["exception_type"] = data["exception_type"]
         if type(line) is int and 0 < line <= 100000:
             diagnostic["line"] = line

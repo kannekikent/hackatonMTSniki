@@ -11,6 +11,9 @@ from agent_core.runtime.execution import ExecutionController
 from agent_core.runtime.reading import ReadTracker
 from agent_core.agents.analyst.workflow import AnalystWorkflow
 from contracts.types import ToolCall, ToolResult
+from agent_core.runtime.context import compact, context_bytes
+from agent_core.runtime.budget import RunBudget
+from agent_core.tests.runtime_support import context
 
 
 class ManagedExecutionTests(unittest.TestCase):
@@ -24,7 +27,7 @@ class ManagedExecutionTests(unittest.TestCase):
         commands = [c for c in tools.calls if c.name == "run_command"]
         self.assertEqual(len(commands), 2)
         self.assertTrue(all(c.args["cwd"] == "." for c in commands))
-        self.assertEqual(sdk.call_count, 9)
+        self.assertEqual(sdk.call_count, 8)
 
     def test_invalid_python_requires_repair(self):
         outcome, tools, _, sdk, events = self.execute([
@@ -139,7 +142,7 @@ class ManagedExecutionTests(unittest.TestCase):
         self.assertTrue(outcome.succeeded)
         self.assertEqual(gate.calls, 1)
         self.assertIn('# repaired\n', tools.files['src/analyze.py'])
-        self.assertEqual(sum(c.name == 'write_file' for c in tools.calls), 3)  # source, patch, final report
+        self.assertEqual(sum(c.name == 'write_file' for c in tools.calls), 2)  # source and patch; generated report already exists
         self.assertFalse(any(c.name == 'replace_source' for c in tools.calls))
 
     def test_experimental_five_repairs_retains_call_budget(self):
@@ -152,3 +155,41 @@ class ManagedExecutionTests(unittest.TestCase):
         self.assertEqual(outcome.metrics['corrections'], 5)
         self.assertEqual(gate.calls, 0)
         self.assertEqual(sum(c.name == 'run_command' for c in tools.calls), 12)
+
+    def test_compaction_rebuilds_from_trusted_reads_without_orphan_functions(self):
+        reads = ReadTracker()
+        for path, content in [('README.md', 'public requirement'), ('tests/test_analysis.py', 'def test_public(): pass'),
+                              ('src/analyze.py', SOURCE)]:
+            reads.written(path, content)
+        workflow = AnalystWorkflow(reads)
+        workflow.planned = True
+        messages = [{'role': 'system', 'content': 'trusted profile'},
+                    {'role': 'user', 'content': 'original task'},
+                    {'role': 'assistant', 'function_call': {'name': 'read_file', 'arguments': {'path': 'src/analyze.py'}},
+                     'functions_state_id': 'old-state'},
+                    {'role': 'function', 'name': 'read_file', 'content': 'x' * 30000}]
+        rebuilt, diagnostic = compact(messages, [], workflow, context().task,
+            ['Inspect and repair'], 'execution', {'error': 'command_failed'}, RunBudget(30, 1200), 16000)
+        self.assertLess(context_bytes(rebuilt, []), 16000)
+        self.assertTrue(diagnostic['history_reset'])
+        self.assertFalse(any(m['role'] == 'function' for m in rebuilt))
+        self.assertIn('public requirement', json.dumps(rebuilt))
+        self.assertIn('src/analyze.py', json.dumps(rebuilt))
+
+    def test_patch_zero_multiple_and_stale_are_distinct(self):
+        for old, revision, reason, count in [
+            ('absent span', None, 'zero_matches', 0),
+            ('\n', None, 'multiple_matches', SOURCE.count('\n')),
+            ('return {}', '0' * 64, 'stale_source_revision', 1),
+            ('return {}', 'bad-format', 'incompatible_format', 1),
+        ]:
+            with self.subTest(reason=reason):
+                args = {'path': 'src/analyze.py', 'old': old, 'new': 'replacement'}
+                if revision is not None:
+                    args['source_sha256'] = revision
+                replies = [*discovery(), response(name='replace_source', args=args), write(), response('Report')]
+                outcome, tools, _, sdk, _ = self.execute(replies)
+                self.assertTrue(outcome.succeeded)
+                self.assertTrue(any(reason in json.dumps(c.args[0]) for c in sdk.call_args_list))
+                self.assertTrue(any('match_count' in json.dumps(c.args[0]) for c in sdk.call_args_list))
+                self.assertEqual(sum(c.name == 'write_file' and c.args['path'] == 'src/analyze.py' for c in tools.calls), 1)
