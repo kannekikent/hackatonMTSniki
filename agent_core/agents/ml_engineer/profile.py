@@ -14,7 +14,10 @@ Preserve the public frozen CPU logistic algorithm in learner.py, CLI, feature
 ordering, unknown/missing semantics and safe JSON model format. No GPU, packages,
 pickle/joblib, external service or paid model. Submit complete concise Python
 through write_file. Runtime owns fixed ToolPort train/predict/tests commands.
-On a public failure repair implementation within the shared two-repair budget.
+For a small correction use replace_source with one exact unique span from the
+latest public source. Runtime validates the complete result and writes through
+the existing ToolPort. On a public failure repair implementation within the
+shared budget (default 2, experimental trusted limit 5).
 Never write fabricated model/predictions/manifest/metrics; programs produce them.
 Review model and feature manifest train provenance, validation ROC-AUC/log loss
 against constant baseline, null edge cases and finite probabilities. Prediction

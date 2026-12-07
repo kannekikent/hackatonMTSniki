@@ -58,13 +58,14 @@ def write():
 
 
 class MLTests(unittest.TestCase):
-    def execute(self, replies, tools=None):
+    def execute(self, replies, tools=None, events=None):
         ctx = context(max_calls=30, max_repairs=2)
         ctx = replace(ctx, task=replace(ctx.task, project_id='ads-ml', allowed_paths=('src/', 'artifacts/', 'reports/')))
         tools, gate = tools or MLTools(), Gate()
+        events = events if events is not None else []
         gateway = ModelGateway(settings())
         with patch.object(gateway, '_sdk_request', side_effect=replies) as sdk:
-            result = AgentRuntime(gateway).run(ctx, tools, lambda _: None, gate)
+            result = AgentRuntime(gateway).run(ctx, tools, events.append, gate)
         return result, tools, gate, sdk
 
     def test_ml_full_stages_train_predict_tests_and_independent_gate(self):
@@ -79,9 +80,12 @@ class MLTests(unittest.TestCase):
     def test_ml_provenance_mismatch_never_reaches_gate(self):
         tools = MLTools()
         tools.bad_manifest = True
-        result, tools, gate, _ = self.execute([*sequence(), write(), response('Done'), response('Done')], tools)
+        events = []
+        result, tools, gate, _ = self.execute([*sequence(), write(), response('Done'), response('Done')], tools, events)
         self.assertFalse(result.succeeded)
         self.assertEqual(gate.calls, 0)
+        self.assertTrue(any(event.kind == 'error' and event.data.get('runtime', {}).get('code')
+                            == 'public_artifact_consistency_failed' for event in events))
 
     def test_hidden_labels_frozen_learner_and_fabrication_are_blocked(self):
         workflow = MLWorkflow(ReadTracker())
@@ -110,3 +114,17 @@ class MLTests(unittest.TestCase):
         from agent_core.agents.ml_engineer.profile import INSTRUCTIONS
         for rule in ('train only', 'embargo', 'Test labels', 'ROC-AUC/log loss', 'No GPU', 'pickle/joblib'):
             self.assertIn(rule, INSTRUCTIONS)
+
+    def test_public_provenance_mismatch_names_count_without_gate(self):
+        reads = ReadTracker()
+        model = model_fixture()
+        model['fit_rows'] = 20000
+        model['preprocessor_fit_rows'] = 25000
+        manifest = {k: v for k, v in model.items() if k not in ('weights', 'intercept')}
+        reads.written('artifacts/model.json', json.dumps(model))
+        reads.written('artifacts/feature_manifest.json', json.dumps(manifest))
+        reads.written('reports/metrics.json', '{}')
+        result = MLWorkflow(reads).verify_artifacts()
+        self.assertEqual(result.data['error'], 'public_artifact_consistency_failed')
+        self.assertEqual(result.data['public_mismatch'], {'path': 'artifacts/model.json',
+            'field': 'preprocessor_fit_rows', 'expected': 20000, 'actual': 25000})

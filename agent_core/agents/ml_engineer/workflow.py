@@ -39,31 +39,41 @@ class MLWorkflow(AnalystWorkflow):
             self.artifacts.add(call.args['path'])
 
     def verify_artifacts(self):
+        def mismatch(path, field, expected, actual):
+            return ToolResult(False, 'public_artifact_consistency_failed: public ML artifact fields disagree.',
+                              {'error': 'public_artifact_consistency_failed',
+                               'public_mismatch': {'path': path, 'field': field,
+                                                   'expected': expected, 'actual': actual}})
         try:
             def load(path):
                 return json.loads(bytes(self.reads.files[path].raw))
             model, manifest, metrics = (load(p) for p in ('artifacts/model.json', 'artifacts/feature_manifest.json', 'reports/metrics.json'))
             features = ['device', 'placement', 'interest_snapshot', 'category_snapshot', 'publisher_category', 'hour_utc']
-            if model['features'] != features or any(model.get(k) != v for k, v in manifest.items()):
-                raise ValueError
+            if model['features'] != features:
+                return mismatch('artifacts/model.json', 'features', ','.join(features),
+                                ','.join(model['features']) if isinstance(model['features'], list) else 'invalid')
             required = {'features', 'derived_features', 'fit_rows', 'fit_ids_sha256', 'preprocessor_fit_rows', 'preprocessor_fit_ids_sha256', 'vocabulary'}
             if not required <= manifest.keys():
-                raise ValueError
-            if (model['preprocessor_fit_rows'] != model['fit_rows']
-                    or model['preprocessor_fit_ids_sha256'] != model['fit_ids_sha256']):
-                raise ValueError
+                return mismatch('artifacts/feature_manifest.json', 'required_fields', True, False)
+            if model['preprocessor_fit_rows'] != model['fit_rows']:
+                return mismatch('artifacts/model.json', 'preprocessor_fit_rows', model['fit_rows'], model['preprocessor_fit_rows'])
+            if model['preprocessor_fit_ids_sha256'] != model['fit_ids_sha256']:
+                return mismatch('artifacts/model.json', 'preprocessor_fit_ids_sha256',
+                                model['fit_ids_sha256'], model['preprocessor_fit_ids_sha256'])
+            for key, value in manifest.items():
+                if model.get(key) != value:
+                    return mismatch('artifacts/feature_manifest.json', key, str(model.get(key)), str(value))
             for value in [model['intercept'], *model['weights']]:
                 if type(value) not in (int, float) or not math.isfinite(value):
-                    raise ValueError
+                    return mismatch('artifacts/model.json', 'finite_parameters', True, False)
             for key in ('validation', 'constant_validation'):
                 score = metrics[key]
                 if type(score['rows']) is not int or type(score['positives']) is not int or not 0 <= score['positives'] <= score['rows']:
-                    raise ValueError
+                    return mismatch('reports/metrics.json', key + '.counts', 'nonnegative valid counts', 'invalid')
                 for metric in ('roc_auc', 'log_loss'):
                     value = score[metric]
                     if value is not None and (type(value) not in (float, int) or not math.isfinite(value) or value < 0 or (metric == 'roc_auc' and value > 1)):
-                        raise ValueError
-        except (KeyError, ValueError, TypeError, UnicodeError):
-            return ToolResult(False, 'artifacts_unavailable: public ML model/manifest/provenance/metrics are inconsistent; repair source.',
-                              {'error': 'artifacts_unavailable'})
+                        return mismatch('reports/metrics.json', key + '.' + metric, 'finite valid metric or null', str(value))
+        except (KeyError, ValueError, TypeError, UnicodeError, AttributeError):
+            return mismatch('artifacts/model.json', 'parse_or_structure', 'valid public artifact', 'invalid')
         return ToolResult(True, 'Public ML consistency checked; heldout quality and complete coverage require independent gate.')
