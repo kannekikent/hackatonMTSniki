@@ -318,7 +318,10 @@ class WorkspaceTools:
                                               guard=self.guard)
                 for path, content in result.files.items():
                     self.write("reports/" + path, content)
-            return command_result(result)
+            stage = case if case in {"train", "predict"} else "unittest" if case is None else (
+                "pipeline" if self.project_id == ETL else "analyzer"
+            )
+            return command_result(result, project_id=self.project_id, stage=stage)
         raise ToolRejected("invalid_arguments" if name in TOOL_NAMES else "unknown_tool")
 
 

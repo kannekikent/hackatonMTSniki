@@ -14,6 +14,7 @@ from contracts.types import (
 )
 from database import DatabaseSettings
 from projects import FIXTURE_ID
+from runtime_diagnostics import MAX_REPAIRS
 
 
 WORKER_LOCK = 20917102
@@ -240,6 +241,8 @@ def main():
     parser.add_argument("--dataset", help="trusted dataset for registration")
     parser.add_argument("--project", choices=("ads-analytics", "ads-etl", "ads-ml"), default="ads-analytics")
     parser.add_argument("--timeout", type=int, default=1200)
+    parser.add_argument("--max-repairs", type=int, choices=range(MAX_REPAIRS + 1),
+                        default=RunContext.max_repairs, help="trusted repair budget for the real worker (default: 2)")
     args = parser.parse_args()
     if args.fake and os.environ.get("B02_FIXTURE_MODE") != "1":
         parser.error("--fake requires B02_FIXTURE_MODE=1")
@@ -292,7 +295,8 @@ def main():
                 if args.fake:
                     tick(queue)
                 else:
-                    real_tick(queue, state, sandbox, stop, executable, args.timeout, project_id=args.project)
+                    real_tick(queue, state, sandbox, stop, executable, args.timeout,
+                              project_id=args.project, max_repairs=args.max_repairs)
                 if args.once or stop.wait(1):
                     break
     except Exception as error:

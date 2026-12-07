@@ -1,8 +1,7 @@
 """Public ToolPort errors. Never echo exceptions or command output."""
 
-import re
-
 from contracts.types import ToolResult
+from public_command import COMMAND_HINTS, command_failure
 
 
 TOOL_NAMES = ("search_docs", "list_files", "read_file", "write_file", "run_command")
@@ -61,22 +60,19 @@ def sandbox_rejection(error):
     return rejection(code)
 
 
-def command_result(execution):
+def command_result(execution, *, project_id, stage):
     if execution.exit_code == 0:
         return ToolResult(True, "Command completed.", {"exit_code": 0})
 
-    fields = {"exit_code": execution.exit_code}
-    # Only numbers and fixed exception names cross the boundary. Never relay
-    # traceback lines, arbitrary stderr, exception messages or test output.
-    error = re.search(
-        r"(?m)^(SyntaxError|IndentationError|TabError|ModuleNotFoundError|ImportError|"
-        r"NameError|TypeError|ValueError|AssertionError|FileNotFoundError)(?::|$)",
-        execution.output,
-    )
-    location = re.search(r'(?m)^  File "(?:/candidate/)?src/analyze\.py", line ([1-9][0-9]{0,5})(?:,|$)',
-                         execution.output)
-    if error:
-        fields["exception_type"] = error[1]
-    if location:
-        fields.update(path="src/analyze.py", line=int(location[1]))
-    return rejection("command_failed", **fields)
+    fields = command_failure(execution.output, project_id=project_id, stage=stage, exit_code=execution.exit_code)
+    return ToolResult(False, COMMAND_HINTS[fields["failure_category"]], {"error": "command_failed", **fields})
+
+
+def command_diagnostic(request, result):
+    """Select the diagnostic produced by WorkspaceTools, never a child event payload."""
+    if (request.name != "run_command" or result.ok
+            or result.data.get("error") != "command_failed"):
+        return {}
+    return {key: result.data[key] for key in ("error", "exit_code", "command_stage", "failure_category",
+                                               "exception_type", "path", "line", "public_diagnostic")
+            if key in result.data}
