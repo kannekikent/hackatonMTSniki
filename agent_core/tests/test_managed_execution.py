@@ -176,6 +176,35 @@ class ManagedExecutionTests(unittest.TestCase):
         self.assertIn('public requirement', json.dumps(rebuilt))
         self.assertIn('src/analyze.py', json.dumps(rebuilt))
 
+    def test_repeated_compaction_retains_plan_and_latest_repair(self):
+        reads = ReadTracker()
+        for path, content in [('README.md', 'public requirements'),
+                              ('tests/test_analysis.py', 'def test_public(): pass'),
+                              ('src/analyze.py', SOURCE + '# latest revision\n')]:
+            reads.written(path, content)
+        workflow = AnalystWorkflow(reads)
+        workflow.planned = True
+        messages = [{'role': 'system', 'content': 'trusted profile'},
+                    {'role': 'user', 'content': 'old result' * 5000}]
+        for number in range(3):
+            messages, diagnostic = compact(messages, [], workflow, context().task,
+                ['Accepted implementation plan'], 'execution', {'error': 'command_failed',
+                'revision': number}, RunBudget(30, 1200), 16000)
+            self.assertTrue(diagnostic['history_reset'])
+            self.assertLess(context_bytes(messages, []), 16000)
+            self.assertIn('Accepted implementation plan', json.dumps(messages))
+            self.assertIn(f'"revision\\": {number}', json.dumps(messages))
+            messages.append({'role': 'user', 'content': 'stale verification' * 2000})
+
+    def test_identical_rejected_patch_stops_without_port_mutation(self):
+        patch = response(name='replace_source', args={'path': 'src/analyze.py',
+            'old': 'missing exact span', 'new': 'replacement'})
+        outcome, tools, gate, _, _ = self.execute([*discovery(), patch, patch])
+        self.assertFalse(outcome.succeeded)
+        self.assertEqual(outcome.error, 'repeated_failed_patch')
+        self.assertEqual(gate.calls, 0)
+        self.assertFalse(any(c.name == 'write_file' for c in tools.calls))
+
     def test_patch_zero_multiple_and_stale_are_distinct(self):
         for old, revision, reason, count in [
             ('absent span', None, 'zero_matches', 0),
