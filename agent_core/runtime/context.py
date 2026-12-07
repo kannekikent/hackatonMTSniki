@@ -22,9 +22,12 @@ def compact(messages, functions, workflow, task, plan, phase, feedback, budget, 
         feedback = {k: v for k, v in feedback.items() if k not in
                     ("current_source", "public_test_context", "public_requirements")}
     preserved = [messages[0], {"role": "user", "content": json.dumps({
-        "original_task": task.description, "project_id": task.project_id,
+        "original_task_title": task.title, "original_task": task.description,
+        "public_acceptance": task.acceptance, "project_id": task.project_id,
         "implementation_plan": plan, "phase": phase,
         "runtime_prerequisites": workflow.feedback(),
+        "successful_public_commands": sorted(workflow.executed),
+        "verified_public_artifact_reads": sorted(workflow.artifacts),
         "remaining_model_calls": max(0, budget.max_calls - budget.attempts),
         "last_relevant_diagnostic": feedback,
     }, ensure_ascii=False)}]

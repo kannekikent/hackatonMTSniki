@@ -163,6 +163,8 @@ class ManagedExecutionTests(unittest.TestCase):
             reads.written(path, content)
         workflow = AnalystWorkflow(reads)
         workflow.planned = True
+        workflow.executed.add('analyze')
+        workflow.artifacts.add('reports/metrics.json')
         messages = [{'role': 'system', 'content': 'trusted profile'},
                     {'role': 'user', 'content': 'original task'},
                     {'role': 'assistant', 'function_call': {'name': 'read_file', 'arguments': {'path': 'src/analyze.py'}},
@@ -175,6 +177,8 @@ class ManagedExecutionTests(unittest.TestCase):
         self.assertFalse(any(m['role'] == 'function' for m in rebuilt))
         self.assertIn('public requirement', json.dumps(rebuilt))
         self.assertIn('src/analyze.py', json.dumps(rebuilt))
+        self.assertIn('successful_public_commands', json.dumps(rebuilt))
+        self.assertIn('reports/metrics.json', json.dumps(rebuilt))
 
     def test_repeated_compaction_retains_plan_and_latest_repair(self):
         reads = ReadTracker()
