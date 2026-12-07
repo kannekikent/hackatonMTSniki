@@ -91,4 +91,21 @@ class EngineerTests(unittest.TestCase):
         reads.written('artifacts/daily_campaign.csv', 'date,campaign_id,impressions,clicks,spend_micros\n2026-11-01,campaign\n')
         result = EngineerWorkflow(reads).verify_artifacts()
         self.assertFalse(result.ok)
-        self.assertEqual(result.data['error'], 'artifacts_unavailable')
+        self.assertEqual(result.data['error'], 'public_artifact_consistency_failed')
+
+    def test_public_counter_mismatch_has_specific_safe_payload(self):
+        reads = ReadTracker()
+        csv_text = 'date,campaign_id,impressions,clicks,spend_micros\n'
+        reads.written('artifacts/daily_campaign.csv', csv_text)
+        reads.written('reports/metrics.json', json.dumps(dict(input_rows=0, duplicate_rows_removed=0,
+            output_rows=1, rejected_rows=0, output_sha256=hashlib.sha256(csv_text.encode()).hexdigest())))
+        result = EngineerWorkflow(reads).verify_artifacts()
+        self.assertEqual(result.data['public_mismatch'], {'path': 'reports/metrics.json',
+            'field': 'output_rows', 'expected': 0, 'actual': 1})
+
+    def test_isolated_pipeline_rejects_direct_sibling_import(self):
+        reads = ReadTracker()
+        reads.written('src/normalize.py', 'def utc(v): return v\ndef load_sources(*a): return {}\n')
+        workflow = EngineerWorkflow(reads)
+        result = workflow.check_source('src/pipeline.py', 'import normalize\n' + SOURCE)
+        self.assertEqual(result.data['error'], 'unverified_import')
