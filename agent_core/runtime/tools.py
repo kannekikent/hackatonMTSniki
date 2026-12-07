@@ -28,6 +28,11 @@ FUNCTIONS = [
 FUNCTIONS[-1]["description"] = (
     'Run only public project commands with cwd=".": python -I -B src/analyze.py '
     '--input data/smoke.json --output-dir reports; or python -B -m unittest discover -s tests -v.')
+FUNCTIONS.append({"name": "replace_source",
+    "description": "Replace one exact unique span in a fully inspected public Python source. Runtime validates the complete result and writes through ToolPort.",
+    "parameters": {"type": "object", "properties": {
+        "path": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"}},
+        "required": ["path", "old", "new"]}})
 
 
 def safe_path(path: str, *, allow_root=False) -> str:

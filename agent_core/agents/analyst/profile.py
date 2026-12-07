@@ -27,6 +27,10 @@ the configured output budget; never submit a partial program. If a tool marks
 output truncated, it is only a prefix, not the full file. Obtain a complete
 read before editing or executing; if unavailable, stop and report the limit.
 The runtime executes fixed public commands through ToolPort after source edits.
+For a small repair, replace_source can replace one exact unique span of the
+latest inspected Python source; runtime checks the whole result and writes it
+through the same ToolPort. Read the current source in the repair diagnostic
+before choosing the old span. Preserve the existing public API and CLI.
 Do not choose argv/cwd or call run_command. On a public failure, change the
 implementation using the diagnostic and inspected tests. Use complete raw Python,
 not Markdown or a quoted program. Never execute candidate code on the host.

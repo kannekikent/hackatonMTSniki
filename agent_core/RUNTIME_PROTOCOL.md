@@ -129,3 +129,27 @@ next_read и дублирующее описание команд в профи�
 полные материалы исследования и общие byte limits сохранены. Старые source bodies
 не удаляются: без реального provider probe безопасность такого сокращения не доказана.
 Экономия в реальных токенах пока не измерена; offline happy path: 9 вместо 13 запросов.
+# FINAL-REPAIR-FIX public repair contract
+
+After a public failure, the runtime supplies the latest complete inspected
+source, bounded public README/test context, the fixed error code and any
+allowlisted B fields (exit_code, exception_type, public source path/line).
+Expected/actual values cross only in B's explicitly marked
+`public_diagnostic={visibility:"public",test_path,test_name,expected,actual}`
+where test_path and test_name match a fully inspected public test. Raw stderr,
+hidden evaluator details and arbitrary tool text are never promoted to this
+payload. Public artifact consistency uses the separate fixed code
+`public_artifact_consistency_failed` and optional bounded
+`public_mismatch={path,field,expected,actual}` from A's public artifact check.
+This code and B's operator allowlist require joint confirmation.
+
+`replace_source(path,old,new)` is a model-facing exact unique-span edit after
+research and plan. The runtime validates the complete resulting Python file,
+existing allowed path and source guards, and dispatches only `write_file`
+through the existing ToolPort. It does not add a ToolPort capability or run
+candidate Python on the host. Identical failed source, baseline reuse, partial
+source and report substitution have distinct fixed codes.
+
+The shared repair budget is `min(context.max_repairs,5)`, with normal default
+2. Experimental 5 is opt-in by the trusted caller. `max_calls` and timeout
+are unchanged. A passing independent gate still controls final acceptance.
