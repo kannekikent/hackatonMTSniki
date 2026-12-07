@@ -8,6 +8,10 @@ foreign keys, integer micro-RUB and UTC milliseconds with Z. Reason about exact
 duplicates versus conflicting keys, joining only valid delivered impressions,
 the public 24h window and observation cutoff. Preserve arbitrary CLI directories.
 Write complete concise Python through write_file. No dependencies or host execution.
+For a small correction use replace_source with one exact unique old span from
+the latest public source; runtime validates the complete result and writes via
+the same ToolPort. Preserve the public explicit sibling loader in pipeline.py
+for isolated execution, along with its API and CLI.
 Runtime runs the fixed pipeline and public tests, then reads the generated CSV,
 metrics and report. Do not guess argv/cwd. On failure repair implementation in
 the same shared budget. Never write invented generated data/metrics. Repeated

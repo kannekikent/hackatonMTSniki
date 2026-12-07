@@ -7,6 +7,10 @@ from agent_core.runtime.budget import AgentError
 from agent_core.tests import test_coord07 as fixtures
 from agent_core.tests.test_coord07 import MemoryTools, discovery, write, SOURCE
 from agent_core.tests.runtime_support import response
+from agent_core.runtime.execution import ExecutionController
+from agent_core.runtime.reading import ReadTracker
+from agent_core.agents.analyst.workflow import AnalystWorkflow
+from contracts.types import ToolCall, ToolResult
 
 
 class ManagedExecutionTests(unittest.TestCase):
@@ -54,6 +58,7 @@ class ManagedExecutionTests(unittest.TestCase):
     def test_baseline_rewrite_is_not_implementation(self):
         outcome, tools, gate, _, _ = self.execute([*discovery(), write(SOURCE), response("Done"), response("Done")])
         self.assertFalse(outcome.succeeded)
+        self.assertEqual(outcome.error, 'analyst_prerequisites_not_met')
         self.assertEqual(gate.calls, 0)
         self.assertFalse(any(c.name == "run_command" for c in tools.calls))
 
@@ -61,6 +66,7 @@ class ManagedExecutionTests(unittest.TestCase):
         report = response(name="write_file", args={"path": "reports/report.md", "content": "Passed"})
         outcome, tools, gate, _, _ = self.execute([*discovery(), write("def analyze("), report, report])
         self.assertFalse(outcome.succeeded)
+        self.assertEqual(outcome.error, 'report_instead_of_source_repair')
         self.assertEqual(gate.calls, 0)
         self.assertFalse(any(c.name == "write_file" for c in tools.calls))
 
@@ -92,3 +98,57 @@ class ManagedExecutionTests(unittest.TestCase):
         for url in ("http://api.giga.chat/v1", "https://key@api.giga.chat/v1", "https://api.giga.chat/v1?token=x"):
             with self.subTest(url=url), self.assertRaises(AgentError):
                 GatewaySettings("x", "m", base_url=url)
+
+    def test_repair_receives_public_only_expected_actual_and_latest_source(self):
+        reads = ReadTracker()
+        reads.written('src/analyze.py', SOURCE + '# candidate\n')
+        reads.written('tests/test_analysis.py', 'def test_public_count():\n    assert impressions == 3\n')
+        reads.written('README.md', 'Count public delivered impressions.\n')
+        controller = ExecutionController(AnalystWorkflow(reads))
+        controller.last_changed_path = 'src/analyze.py'
+        payload = json.loads(controller.failure(ToolCall('run_command', {'argv': [], 'cwd': '.'}),
+            ToolResult(False, 'private stderr', {'error': 'command_failed', 'exit_code': 1,
+                'exception_type': 'AssertionError', 'public_diagnostic': {
+                    'visibility': 'public', 'test_path': 'tests/test_analysis.py',
+                    'test_name': 'test_public_count', 'expected': 3, 'actual': 0}})))
+        self.assertEqual(payload['expected'], 3)
+        self.assertEqual(payload['actual'], 0)
+        self.assertEqual(payload['exception_type'], 'AssertionError')
+        self.assertIn('# candidate', payload['current_source'])
+        self.assertIn('delivered impressions', payload['public_requirements'])
+        self.assertNotIn('private stderr', json.dumps(payload))
+
+    def test_unmarked_expected_actual_are_not_forwarded(self):
+        reads = ReadTracker()
+        reads.written('src/analyze.py', SOURCE)
+        reads.written('tests/test_analysis.py', 'def test_public_count(): pass')
+        payload = json.loads(ExecutionController(AnalystWorkflow(reads)).failure(
+            ToolCall('run_command', {'argv': [], 'cwd': '.'}), ToolResult(False, 'secret', {
+                'expected': 'private value', 'actual': 'private result', 'public_diagnostic': {
+                    'visibility': 'private', 'test_path': 'tests/test_analysis.py',
+                    'test_name': 'test_public_count', 'expected': 'private value'}})))
+        self.assertNotIn('expected', payload)
+        self.assertNotIn('private value', json.dumps(payload))
+
+    def test_exact_local_replacement_uses_existing_write_port(self):
+        tools = MemoryTools()
+        tools.fail_once.add('tests')
+        patch = response(name='replace_source', args={'path': 'src/analyze.py',
+            'old': '# edited\n', 'new': '# repaired\n'})
+        outcome, tools, gate, _, _ = self.execute([*discovery(), write(), patch, response('Report')], tools=tools)
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(gate.calls, 1)
+        self.assertIn('# repaired\n', tools.files['src/analyze.py'])
+        self.assertEqual(sum(c.name == 'write_file' for c in tools.calls), 3)  # source, patch, final report
+        self.assertFalse(any(c.name == 'replace_source' for c in tools.calls))
+
+    def test_experimental_five_repairs_retains_call_budget(self):
+        tools = MemoryTools()
+        tools.always_fail.add('tests')
+        replies = [*discovery(), *[write(SOURCE + f'# revision {i}\n') for i in range(6)]]
+        outcome, tools, gate, _, _ = self.execute(replies, tools=tools, repairs=5)
+        self.assertFalse(outcome.succeeded)
+        self.assertEqual(outcome.error, 'command_failed')
+        self.assertEqual(outcome.metrics['corrections'], 5)
+        self.assertEqual(gate.calls, 0)
+        self.assertEqual(sum(c.name == 'run_command' for c in tools.calls), 12)
