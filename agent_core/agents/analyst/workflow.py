@@ -136,7 +136,9 @@ class AnalystWorkflow:
 
     def check_source(self, path, text):
         if not text.strip() or len(text.encode("utf-8")) > 32768:
-            return ToolResult(False, "incomplete_python_source: submit one complete bounded Python file.")
+            return ToolResult(False, "incomplete_python_source: submit one complete bounded Python file.",
+                              {"error": "incomplete_python_source", "path": path,
+                               "reason": "empty" if not text.strip() else "too_large"})
         try:
             tree = ast.parse(text, filename="candidate.py")
         except (SyntaxError, ValueError, RecursionError) as error:
@@ -145,7 +147,12 @@ class AnalystWorkflow:
                               {"error": "invalid_python_syntax", "path": path, "line": line, "exception_type": type(error).__name__})
         definitions = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
         if path in self.definitions_required and not self.definitions_required[path] <= definitions:
-            return ToolResult(False, "incomplete_python_source: preserve analyze(data), main() and the existing CLI; a quoted code string is not a program.")
+            missing = sorted(self.definitions_required[path] - definitions)
+            return ToolResult(False, "incomplete_python_source: preserve public functions "
+                              + ", ".join(sorted(self.definitions_required[path]))
+                              + " and the existing CLI; a quoted code string is not a program.",
+                              {"error": "incomplete_python_source", "path": path,
+                               "reason": "missing_public_functions", "missing_functions": missing})
         for node in ast.walk(tree):
             modules = []
             if isinstance(node, ast.Import):

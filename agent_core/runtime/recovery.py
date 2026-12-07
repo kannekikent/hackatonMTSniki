@@ -14,6 +14,8 @@ SAFE_CODES = DECODE_ERRORS | TOOL_ERRORS | frozenset({
     "tool_failed", "invalid_tool_result", "tool_result_limit_exceeded", "root_cwd_required",
     "incomplete_file_content", "invalid_read_metadata", "noncontiguous_file_read", "source_read_limit_exceeded",
     "research_required", "unverified_import", "invalid_python_syntax", "incomplete_python_source",
+    "baseline_source_reused", "unchanged_failed_source", "report_instead_of_source_repair",
+    "public_artifact_consistency_failed", "patch_context_mismatch",
     "generated_artifact_required", "unsupported_public_command", "execution_not_verified",
     "command_failed", "unsupported_cwd", "unsupported_command", "invalid_arguments", "artifacts_unavailable",
     "dataset_sample_budget_exceeded", "repeated_failed_command", "analyst_prerequisites_not_met",
@@ -33,6 +35,14 @@ def safe_code(value):
 
 
 def correction_hint(code):
+    if code == "baseline_source_reused":
+        return "The submitted source is byte-identical to the inspected baseline. Make a concrete implementation change."
+    if code == "unchanged_failed_source":
+        return "The submitted source is byte-identical to the failed candidate. Inspect the latest source and change the failing implementation."
+    if code == "report_instead_of_source_repair":
+        return "Repair a permitted source file before editing a report or another artifact."
+    if code == "patch_context_mismatch":
+        return "The old span must occur exactly once in the latest inspected source. Read the current file and submit a precise replacement."
     if code == "discovery_step_required":
         return "Follow the current next_read prerequisite exactly: read_file path and byte offset. Do not reread another completed file or skip pages."
     if code in {"unknown_tool", "tool_not_available", "read_only_tool_not_allowed"}:

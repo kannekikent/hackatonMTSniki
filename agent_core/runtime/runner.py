@@ -89,7 +89,7 @@ class AgentRuntime:
             profile = project_profile(context.task.project_id)
             if type(context.max_repairs) is not int or context.max_repairs < 0:
                 raise AgentError("invalid_repair_budget")
-            max_repairs = min(context.max_repairs, 2)
+            max_repairs = min(context.max_repairs, 5)
             stage, phase = "routing", "routing"
             decision = classify(context, profile, lambda messages: self._complete(
                 messages, ROUTING_FUNCTIONS, None, budget, safe_emit, tools, function_name=ROUTING_FUNCTION),
@@ -214,6 +214,19 @@ class AgentRuntime:
                                             {"attempt": repairs + corrections}))
                             messages.append({"role": "user", "content": execution.failure(automatic, result)})
                         continue
+                if (execution and not execution.repair_required and workflow.ready()
+                        and hasattr(workflow, "verify_artifacts")):
+                    verified = workflow.verify_artifacts()
+                    if not verified.ok:
+                        if repairs + corrections >= max_repairs:
+                            raise AgentError("public_artifact_consistency_failed")
+                        corrections += 1
+                        diagnose("public_artifact_consistency_failed", recoverable=True, tool_name="read_file")
+                        messages.append({"role": "user", "content": execution.failure(
+                            ToolCall("read_file", {"path": REPORT_PATH}), verified)})
+                        safe_emit(Event(EventKind.REPAIR, "Public artifact consistency requires repair",
+                                        {"attempt": repairs + corrections}))
+                        continue
                 active_functions = functions
                 if workflow and not workflow.planned:
                     active_functions = [f for f in functions if f["name"] in ("read_file", "list_files", "search_docs")]
@@ -243,17 +256,37 @@ class AgentRuntime:
                     call = reply.call
                     result = None
                     dispatched = False
+                    if execution and call.name == "replace_source":
+                        args = call.args
+                        if (not isinstance(args, dict) or set(args) != {"path", "old", "new"}
+                                or args.get("path") not in workflow.source_paths
+                                or not isinstance(args.get("old"), str) or not isinstance(args.get("new"), str)
+                                or not args["old"] or len(args["old"].encode("utf-8")) > 8192
+                                or len(args["new"].encode("utf-8")) > 8192):
+                            if correct("invalid_tool_arguments", messages, active_functions, call.name):
+                                continue
+                            raise AgentError("invalid_tool_arguments")
+                        current = execution.source(args["path"])
+                        if current is None or current.decode("utf-8").count(args["old"]) != 1:
+                            if correct("patch_context_mismatch", messages, active_functions, call.name):
+                                continue
+                            raise AgentError("patch_context_mismatch")
+                        call = ToolCall("write_file", {"path": args["path"],
+                            "content": current.decode("utf-8").replace(args["old"], args["new"], 1)})
                     if execution and call.name == "write_file" and isinstance(call.args.get("content"), str):
                         if call.args.get("path") in workflow.source_paths:
                             raw = call.args.get("content", "").encode("utf-8")
-                            if raw in (execution.baseline_sources.get(call.args["path"]), execution.failed_sources.get(call.args["path"])):
-                                if correct("incomplete_python_source", messages, active_functions, call.name):
+                            code = ("baseline_source_reused" if raw == execution.baseline_sources.get(call.args["path"])
+                                    else "unchanged_failed_source" if raw == execution.failed_sources.get(call.args["path"])
+                                    else None)
+                            if code:
+                                if correct(code, messages, active_functions, call.name):
                                     continue
-                                raise AgentError("incomplete_python_source")
+                                raise AgentError(code)
                         elif execution.repair_required:
-                            if correct("incomplete_python_source", messages, active_functions, call.name):
+                            if correct("report_instead_of_source_repair", messages, active_functions, call.name):
                                 continue
-                            raise AgentError("incomplete_python_source")
+                            raise AgentError("report_instead_of_source_repair")
                     try:
                         call = validate_call(call, context.task.allowed_paths, budget.check(tools.cancelled))
                         if workflow and call.name not in {f["name"] for f in active_functions}:
@@ -307,6 +340,7 @@ class AgentRuntime:
                         if execution and call.name == "write_file" and call.args.get("path") in workflow.source_paths:
                             if result.ok:
                                 execution.repair_required = False
+                                execution.last_changed_path = call.args["path"]
                             else:
                                 code = safe_code(result.data.get("error", result.text.split(":", 1)[0]))
                                 if repairs + corrections >= max_repairs:
