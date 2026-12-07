@@ -10,7 +10,7 @@ from gigachat import GigaChat
 from gigachat.api.chat import chat_sync
 from gigachat.exceptions import ResponseError
 from gigachat.models import Chat
-from httpx import HTTPError, TimeoutException
+from httpx import HTTPError, TimeoutException, ConnectError, ReadError, RemoteProtocolError
 from pydantic import ValidationError
 
 from contracts.types import Event, EventKind, Role, ToolCall
@@ -107,7 +107,17 @@ class ModelGateway:
             encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False)
         except (TypeError, ValueError, RecursionError):
             raise AgentError("invalid_model_request") from None
-        if len(encoded.encode("utf-8")) > self.settings.max_context_bytes:
+        size = len(encoded.encode("utf-8"))
+        categories = {name: sum(len(json.dumps(m, ensure_ascii=False).encode("utf-8"))
+                                for m in messages if m.get("role") == name)
+                      for name in ("system", "user", "assistant", "function")}
+        categories["functions"] = len(json.dumps(functions, ensure_ascii=False).encode("utf-8"))
+        if size > self.settings.max_context_bytes:
+            try:
+                emit(Event(EventKind.STATUS, "Model context limit reached", {"context_bytes": size,
+                    "context_categories": categories}))
+            except Exception:
+                raise AgentError("event_sink_failed") from None
             raise AgentError("context_limit_exceeded")
         payload = json.loads(encoded)
         for retry in range(self.settings.max_retries + 1):
@@ -138,7 +148,11 @@ class ModelGateway:
             except (ValidationError, json.JSONDecodeError):
                 error = AgentError("invalid_model_response")
                 retryable = False
-            except HTTPError:
+            except HTTPError as exc:
+                category = ("connect" if isinstance(exc, ConnectError) else
+                            "read" if isinstance(exc, ReadError) else
+                            "protocol" if isinstance(exc, RemoteProtocolError) else "other")
+                emit(Event(EventKind.STATUS, "Provider transport category", {"transport_category": category}))
                 error = AgentError("transport_or_tls_error")
                 retryable = False
             except AgentError as exc:

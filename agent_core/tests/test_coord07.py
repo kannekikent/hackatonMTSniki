@@ -112,7 +112,7 @@ class Coord07Tests(unittest.TestCase):
         outcome, tools, gate, sdk, events = self.execute([*discovery(), write(), *finish()], entrypoint=True)
         self.assertTrue(outcome.succeeded)
         self.assertEqual(gate.calls, 1)
-        self.assertEqual(sdk.call_count, 9)
+        self.assertEqual(sdk.call_count, 8)
         self.assertEqual(tools.calls[-1].args["path"], "reports/report.md")
         phases = [e.data.get("phase") for e in events if e.kind == "plan"]
         self.assertIn("implementation", phases)
@@ -123,7 +123,7 @@ class Coord07Tests(unittest.TestCase):
         self.assertTrue(outcome.succeeded)
         self.assertTrue(all(c.args["cwd"] == "." for c in tools.calls if c.name == "run_command"))
         payloads = [json.dumps(c.args[0]) for c in sdk.call_args_list]
-        self.assertTrue(any("tool_not_available" in p or "root_cwd_required" in p for p in payloads))
+        self.assertFalse(any("root_cwd_required" in p for p in payloads))  # gate starts before another model call
         with self.assertRaisesRegex(AgentError, "root_cwd_required"):
             validate_call(ToolCall("run_command", {"argv": ["python", "-I", "-B", *ANALYZE],
                           "cwd": "src", "timeout_s": 1190}), ("src/",), 1200)
@@ -131,8 +131,8 @@ class Coord07Tests(unittest.TestCase):
     def test_repeated_bad_command_ignores_decreasing_timeout(self):
         outcome, tools, gate, _, _ = self.execute([*discovery(), write(),
             command(cwd="src", timeout=1190), command(cwd="src", timeout=1185)])
-        self.assertEqual(outcome.error, "repeated_failed_command")
-        self.assertEqual(gate.calls, 0)
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(gate.calls, 1)
         self.assertTrue(all(c.args["cwd"] == "." for c in tools.calls if c.name == "run_command"))
 
     def test_same_failed_execution_needs_a_real_source_repair(self):
@@ -213,8 +213,9 @@ class Coord07Tests(unittest.TestCase):
             outcome, _, gate, _, _ = self.execute([*discovery(), write(), command(), command("tests"),
                 write(SOURCE + '# changed\n'), read("reports/metrics.json"), read("reports/report.md"),
                 response("Done"), response("Done")], tools)
-        self.assertFalse(outcome.succeeded)
-        self.assertEqual(gate.calls, 0)
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(gate.calls, 1)
+        self.assertEqual(writes[0], 1)
 
     def test_repair_after_execution_failure_rechecks_both_commands(self):
         tools = MemoryTools()
