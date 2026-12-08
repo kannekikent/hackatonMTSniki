@@ -17,7 +17,7 @@ from psycopg.types.json import Jsonb
 from contracts.types import AgentOutcome, EventKind, Role, RunContext, Status, ToolCall
 from failure_diagnostics import FailureDiagnostics, LOG as DIAGNOSTICS_LOG, maintain
 from gate import TrustedGate, prepare_publication
-from project_flow import ETL, FLOWS, ML
+from project_flow import ETL, FLOWS, ML, flow_for
 from runtime_diagnostics import AGENT_ERRORS, ROUTING_ERRORS, runtime_fields, runtime_status_fields
 from sandbox import SandboxError, kill_process
 from tool_feedback import TOOL_NAMES, command_diagnostic, public_preflight
@@ -304,12 +304,22 @@ def record_ml_progress(queue, job, phase, state):
 
 def publish(queue, job, receipt, commit, files, guard):
     guard()
-    flow = FLOWS.get(job.task.project_id, FLOWS[PROJECT_ID])
+    flow = flow_for(job.task.project_id) if job.task.project_id.startswith("final-") else FLOWS.get(
+        job.task.project_id, FLOWS[PROJECT_ID])
     expected_files = flow.publication_names
     if (len(files) != len(expected_files) or {name for name, _, _ in files} != expected_files
             or not all(data for _, _, data in files)):
         raise ValueError("publication_artifacts_required")
-    if flow.project_id in {ETL, ML}:
+    if flow.final:
+        proof = json.loads(next(content for name, _, content in files if name == "grader.json"))
+        actual = {name: sha256(content).hexdigest() for name, _, content in files if name != "grader.json"}
+        if (proof["final_task_id"] != flow.task_id or proof["task_id"] != str(job.task.task_id)
+                or proof["run_id"] != str(job.run_id) or proof["base_commit_sha"] != job.base_commit_sha
+                or proof["receipt_id"] != receipt.receipt_id or proof["commit_sha"] != commit
+                or proof["candidate_sha256"] != receipt.candidate_sha256 or proof["artifact_sha256"] != actual
+                or receipt.metrics.get("execution_verified") != 1 or receipt.metrics.get("fixture_mode") != 0):
+            raise ValueError("C06 publication binding mismatch")
+    elif flow.project_id in {ETL, ML}:
         proof = json.loads(next(content for name, _, content in files if name == "grader.json"))
         verify_project_publication(proof, job, receipt, commit, project_id=flow.project_id)
         if flow.project_id == ML:
@@ -380,10 +390,21 @@ def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int,
         if not queue.advance(job, Status.RUNNING):
             return True
         tools = WorkspaceTools(candidate, job.task.allowed_paths, sandbox, guard, project_id=project_id)
-        gate = TrustedGate(candidate, evaluation, area, job.task.allowed_paths, sandbox, guard,
-                           project_id=project_id, run_id=job.run_id, task_id=job.task.task_id,
-                           progress=lambda phase, stage: record_ml_progress(queue, job, phase, stage))
         context = replace(job.context(), timeout_s=timeout, max_repairs=max_repairs)
+        if tools.flow.final:
+            from final_gate import FinalGate
+
+            spec = tools.flow.final
+            context = replace(context, task=replace(context.task, project_id=spec["project_id"]),
+                              max_calls=spec["resources"]["model_calls"],
+                              max_repairs=min(max_repairs, spec["resources"]["repairs"]))
+            gate = FinalGate(candidate, evaluation, area, project_id, sandbox, guard,
+                             run_id=job.run_id, task_id=job.task.task_id,
+                             policy_hash=row["materialization"]["policy_sha256"])
+        else:
+            gate = TrustedGate(candidate, evaluation, area, job.task.allowed_paths, sandbox, guard,
+                               project_id=project_id, run_id=job.run_id, task_id=job.task.task_id,
+                               progress=lambda phase, stage: record_ml_progress(queue, job, phase, stage))
         outcome = invoke_agent(executable, context, tools, gate, queue, job, guard,
                                diagnostics=diagnostics)
         if not outcome.succeeded:
@@ -408,7 +429,7 @@ def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int,
         if area is not None:
             if published:
                 for folder in area.iterdir():
-                    if folder.name != "commit":
+                    if folder.name not in {"commit", "c06-evidence.json"}:
                         shutil.rmtree(folder)
             else:
                 shutil.rmtree(area)

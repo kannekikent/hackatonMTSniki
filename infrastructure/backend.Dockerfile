@@ -11,6 +11,7 @@ COPY backend/*.py ./
 COPY backend/migrations ./migrations
 COPY contracts /app/contracts
 COPY data_platform/projects /app/data_platform/projects
+COPY benchmark/final_manifest.json /app/benchmark/final_manifest.json
 
 USER 10001:10001
 EXPOSE 8000
