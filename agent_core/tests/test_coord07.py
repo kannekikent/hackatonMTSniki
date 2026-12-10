@@ -109,10 +109,11 @@ class Coord07Tests(unittest.TestCase):
         return outcome, tools, gate, sdk, events
 
     def test_production_entrypoint_enforces_complete_workflow(self):
-        outcome, tools, gate, sdk, events = self.execute([*discovery(), write(), *finish()], entrypoint=True)
+        outcome, tools, gate, sdk, events = self.execute(
+            [response(PLAN), response(REVISED), write(), *finish()], entrypoint=True)
         self.assertTrue(outcome.succeeded)
         self.assertEqual(gate.calls, 1)
-        self.assertEqual(sdk.call_count, 8)
+        self.assertEqual(sdk.call_count, 3)
         self.assertEqual(tools.calls[-1].args["path"], "reports/report.md")
         phases = [e.data.get("phase") for e in events if e.kind == "plan"]
         self.assertIn("implementation", phases)

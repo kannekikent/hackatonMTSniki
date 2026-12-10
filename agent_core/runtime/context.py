@@ -64,6 +64,16 @@ def compact(messages, functions, workflow, task, plan, phase, feedback, budget, 
             preserved.append({"role": "user", "content": json.dumps({
                 "current_source_path": path, "sha256": entry["sha256"],
                 "notice": "Read the current source through read_file before editing; complete content does not fit this request."})})
+    for path in workflow.samples:
+        sample = workflow.reads.sampled_content.get(path)
+        if sample is None:
+            continue
+        item = {"role": "user", "content": json.dumps({
+            "public_input_sample_path": path, "sample": sample,
+            "verified_bounded_sample": True}, ensure_ascii=False)}
+        if context_bytes([*preserved, item], functions) <= limit - 4096:
+            preserved.append(item)
+            groups["requirements"] += len(item["content"].encode("utf-8"))
     if context_bytes(preserved, functions) > limit:
         raise ValueError("context_limit_exceeded")
     return preserved, {"context_bytes": context_bytes(preserved, functions), "categories": groups,

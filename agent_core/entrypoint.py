@@ -16,7 +16,7 @@ def run_agent(context: RunContext, tools: ToolPort, emit: EventSink, gate: GateP
         if cancelled:
             raise AgentError("cancelled")
         gateway = ModelGateway(GatewaySettings.from_env())
-        return AgentRuntime(gateway).run(context, tools, emit, gate)
+        return AgentRuntime(gateway, prefetch_public_research=True).run(context, tools, emit, gate)
     except Exception as exc:
         code = str(exc) if isinstance(exc, AgentError) else "initialization_failed"
         try:
