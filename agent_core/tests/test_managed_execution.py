@@ -13,7 +13,9 @@ from agent_core.agents.analyst.workflow import AnalystWorkflow
 from contracts.types import ToolCall, ToolResult
 from agent_core.runtime.context import compact, context_bytes
 from agent_core.runtime.budget import RunBudget
+from agent_core.runtime.feedback import repair_feedback
 from agent_core.tests.runtime_support import context
+from contracts.types import Check, GateReceipt
 
 
 class ManagedExecutionTests(unittest.TestCase):
@@ -199,6 +201,24 @@ class ManagedExecutionTests(unittest.TestCase):
             self.assertIn('Accepted implementation plan', json.dumps(messages))
             self.assertIn(f'"revision\\": {number}', json.dumps(messages))
             messages.append({'role': 'user', 'content': 'stale verification' * 2000})
+
+    def test_compaction_preserves_safe_negative_gate_category(self):
+        reads = ReadTracker()
+        reads.written('README.md', 'public requirements')
+        reads.written('src/analyze.py', SOURCE)
+        workflow = AnalystWorkflow(reads)
+        receipt = GateReceipt('negative', 'b' * 64,
+                              (Check('ml_preprocessing_provenance', False, 'PRIVATE_FIT_IDS'),))
+        feedback = repair_feedback(receipt)
+        messages = [{'role': 'system', 'content': 'trusted profile'},
+                    {'role': 'user', 'content': 'stale tool result' * 4000}]
+        rebuilt, diagnostic = compact(messages, [], workflow, context().task,
+            ['Inspect train-only fit'], 'execution', feedback, RunBudget(30, 1200), 16000)
+        self.assertTrue(diagnostic['history_reset'])
+        preserved = json.loads(rebuilt[1]['content'])['last_relevant_diagnostic']
+        self.assertEqual(preserved['public_diagnostics'],
+                         [{'code': 'ml_preprocessing_provenance', 'label': 'preprocessing provenance'}])
+        self.assertNotIn('PRIVATE_FIT_IDS', json.dumps(rebuilt))
 
     def test_identical_rejected_patch_stops_without_port_mutation(self):
         patch = response(name='replace_source', args={'path': 'src/analyze.py',
