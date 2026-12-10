@@ -1,0 +1,21 @@
+{
+  "archives": {
+    "C06-evaluator-bundle.tar.gz": {
+      "sha256": "8e70def658095e5e701acb57dfcfcfab2e369e252e8ad79ed1d1ba286abe6a41",
+      "size_bytes": 18284027
+    },
+    "C06-runtime-bundle.tar.gz": {
+      "sha256": "39a116690e539a375c5f930e3977459f330bcf22dbb04786a3b059d6ac789300",
+      "size_bytes": 17965347
+    }
+  },
+  "coordinator_tree_sha256": "dc7f6523df4f5739e2bdd4adc944af8e6a6e969a3a1876b6e676b2a3db7e3d71",
+  "executable_task_definitions": 15,
+  "hash_algorithm": "C02 snapshot SHA256: ordered paths + per-file SHA256 + Git executable modes",
+  "official_experiment_authorized": false,
+  "public_commitment_contains_private_answers": false,
+  "sandbox_verified_tasks": 0,
+  "status": "provisional_pending_sandbox_and_coordinator_freeze",
+  "tree_sha256": "7974db87de171d0f120f311d4e98c3ade8727afa2a06a8591663e8be1ee4f9e8",
+  "version": "c06-commitment-v1"
+}

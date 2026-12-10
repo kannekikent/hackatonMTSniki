@@ -7,7 +7,7 @@ const roleLabels: Record<string, string> = {
   ml_engineer: "ML-инженер",
 };
 
-const viewableFiles = new Set(["report.md", "changes.diff", "daily_campaign.csv"]);
+const viewableFiles = new Set(["report.md", "changes.diff", "daily_campaign.csv", "predictions.csv"]);
 
 const reviewedStatuses = new Set(["ready_for_review", "accepted", "rejected"]);
 
@@ -72,10 +72,15 @@ export function RunResult({ task, run, onReviewed }: { task: Task; run: Run; onR
           <p>Проверка — {grade.passed ? "пройдена" : "не пройдена"}</p>
           <p>SHA-256 кандидата — <code>{grade.candidate_sha256}</code></p>
           {grade.execution?.case_order && <ul aria-label="Изолированные запуски">
-            {grade.execution.case_order.map(name => <li key={name}>
-              {name} — код {grade.execution?.cases[name]?.exit_code}
-              {grade.execution?.cases[name]?.state_source_case && " · состояние primary"}
-            </li>)}
+            {grade.execution.case_order.map(name => {
+              const result = grade.execution?.cases[name];
+              return <li key={name}>
+                {name} — {result?.phases
+                  ? `train ${result.phases.train.exit_code} · predict ${result.phases.predict.exit_code}`
+                  : `код ${result?.exit_code}`}
+                {result?.state_source_case && " · состояние primary"}
+              </li>;
+            })}
           </ul>}
           <ul>{grade.checks.map(check => <li key={check.name}>{check.name} — {check.passed ? "пройдено" : "ошибка"}</li>)}</ul>
         </>}
