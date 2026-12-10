@@ -15,9 +15,11 @@ from uuid import UUID
 from benchmark.safe_io import MAX_DATA, read_bytes
 from file_read import MAX_CHUNK
 from gate import PUBLIC_HINTS
+from ml_driver import PUBLIC_PREDICT, PUBLIC_TRAIN
 from project_flow import ANALYTICS, FLOWS
-from tool_feedback import HINTS, TOOL_NAMES
-from workspace import PUBLIC_TESTS, REPORTS, command_plan
+from public_command import SOURCE_PATHS
+from tool_feedback import HINTS, TOOL_NAMES, command_diagnostic
+from workspace import MAX_FILE, PUBLIC_TESTS, REPORTS, allowed, command_plan
 
 
 DIRECTORY = "failure-diagnostics"
@@ -29,6 +31,8 @@ MAX_RUNTIME_ERRORS = 16
 DIFF_READ_BYTES = 16 * 1024
 DIFF_LINES = 1000
 DIFF_HUNKS = 12
+DIFF_FILES = 64
+SOURCE_PATH = re.compile(r"src/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*")
 PUBLIC_PATHS = frozenset({
     ".", "data", "reports", "schemas", "src", "tests",
     "README.md", "data/smoke.json", "schemas/advertising.json", "src/analyze.py",
@@ -80,7 +84,7 @@ def safe_arguments(name, args, flow):
         ".", "README.md", "data", "data/raw", "src", "tests", "artifacts", "reports",
         flow.command[0], *flow.artifacts,
     }
-    if isinstance(path, str) and path in allowed_paths:
+    if isinstance(path, str) and (path in allowed_paths or path in SOURCE_PATHS[flow.project_id]):
         safe["path"] = path
     if name == "read_file":
         for field in ("offset", "limit"):
@@ -102,29 +106,57 @@ def safe_arguments(name, args, flow):
         except ValueError:
             pass
         else:
-            safe["argv"] = ["python", "-I", "-B", *flow.command] if case == "tool" else [
-                "python", "-B", *PUBLIC_TESTS,
+            commands = {"tool": flow.command, "train": PUBLIC_TRAIN, "predict": PUBLIC_PREDICT}
+            safe["argv"] = ["python", "-B", *PUBLIC_TESTS] if case is None else [
+                "python", "-I", "-B", *commands[case],
             ]
     return safe
 
 
-def source_lines(root, path):
+def source_bytes(root, path):
     try:
-        return read_bytes(root, path, DIFF_READ_BYTES).splitlines(keepends=True)
+        return read_bytes(root, path, MAX_FILE)
     except FileNotFoundError:
-        return []
+        return None
+
+
+def changed_source_paths(checkout, candidate, flow):
+    """Discover permitted source paths, including additions and deletions."""
+    paths = set()
+    for root in (checkout, candidate):
+        source = root / "src"
+        if source.is_symlink():
+            continue
+        for directory, _, filenames in os.walk(source, followlinks=False):
+            for name in filenames:
+                path = (Path(directory) / name).relative_to(root).as_posix()
+                if allowed(path, flow.roots):
+                    paths.add(path)
+    return sorted(paths)
 
 
 def line_diff(checkout, candidate, paths):
-    files = []
+    files, omitted = [], 0
     for path in paths:
+        safe_path = not path.startswith("src/") or (len(path) <= 128 and SOURCE_PATH.fullmatch(path))
         try:
-            before, after = source_lines(checkout, path), source_lines(candidate, path)
+            before, after = source_bytes(checkout, path), source_bytes(candidate, path)
         except (ValueError, OSError):
-            files.append({"path": path, "omitted": True})
+            if safe_path and len(files) < DIFF_FILES:
+                files.append({"path": path, "omitted": True})
+            else:
+                omitted += 1
             continue
         if before == after:
             continue
+        if not safe_path or len(files) >= DIFF_FILES:
+            omitted += 1
+            continue
+        before, after = before or b"", after or b""
+        if max(len(before), len(after)) > DIFF_READ_BYTES:
+            files.append({"path": path, "omitted": True})
+            continue
+        before, after = before.splitlines(keepends=True), after.splitlines(keepends=True)
         if max(len(before), len(after)) > DIFF_LINES:
             files.append({"path": path, "omitted": True})
             continue
@@ -136,7 +168,14 @@ def line_diff(checkout, candidate, paths):
             if op != "equal"
         ]
         files.append({"path": path, "hunks": hunks[:DIFF_HUNKS], "truncated": len(hunks) > DIFF_HUNKS})
-    return {"format": "line-ranges-v1", "files": files}
+    diff = {"format": "line-ranges-v1", "files": files}
+    if omitted:
+        diff["omitted_files"] = omitted
+    return diff
+
+
+def encode(payload):
+    return (json.dumps(payload, ensure_ascii=True, allow_nan=False) + "\n").encode("ascii")
 
 
 class FailureDiagnostics:
@@ -147,6 +186,7 @@ class FailureDiagnostics:
         self.failed_checks = set()
         self.runtime_errors = deque(maxlen=MAX_RUNTIME_ERRORS)
         self.omitted_runtime_errors = 0
+        self.runtime_status = deque(maxlen=MAX_RUNTIME_ERRORS)
 
     def append(self, entry):
         if len(self.tools) >= MAX_TOOL_CALLS:
@@ -163,6 +203,7 @@ class FailureDiagnostics:
         exit_code = result.data.get("exit_code")
         if type(exit_code) is int and -255 <= exit_code <= 255:
             entry["exit_code"] = exit_code
+        entry.update(command_diagnostic(request, result))
         if request.name == "read_file" and result.ok:
             entry["incomplete"] = result.data.get("truncated") is True
         self.append(entry)
@@ -172,6 +213,10 @@ class FailureDiagnostics:
         if len(self.runtime_errors) == MAX_RUNTIME_ERRORS:
             self.omitted_runtime_errors += 1
         self.runtime_errors.append(event)
+
+    def status(self, event):
+        # The controller passes normalized context and transport counters only.
+        self.runtime_status.append(event)
 
     def gate(self, receipt):
         self.failed_checks.update(check.name for check in receipt.checks
@@ -188,10 +233,23 @@ class FailureDiagnostics:
         if self.runtime_errors:
             payload["runtime"] = list(self.runtime_errors)
             payload["omitted_runtime_errors"] = self.omitted_runtime_errors
+        if self.runtime_status:
+            payload["runtime_status"] = list(self.runtime_status)
         if checkout is not None and candidate is not None:
-            payload["unverified_diff"] = line_diff(checkout, candidate,
-                                                   (self.flow.command[0], *self.flow.artifacts))
-        raw = (json.dumps(payload, ensure_ascii=True, allow_nan=False) + "\n").encode("ascii")
+            paths = changed_source_paths(checkout, candidate, self.flow)
+            payload["unverified_diff"] = line_diff(checkout, candidate, (*paths, *self.flow.artifacts))
+        raw = encode(payload)
+        if len(raw) > MAX_RECORD_BYTES:
+            # Preserve file coverage while reducing detail for unusually large records.
+            for entry in payload.get("unverified_diff", {}).get("files", []):
+                if entry.pop("hunks", None) is not None:
+                    entry.pop("truncated", None)
+                    entry["omitted"] = True
+            raw = encode(payload)
+            while len(raw) > MAX_RECORD_BYTES and payload["tools"]:
+                payload["tools"] = payload["tools"][1:]
+                payload["omitted_tools"] += 1
+                raw = encode(payload)
         if len(raw) > MAX_RECORD_BYTES:
             raise ValueError("diagnostics_size")
         with NamedTemporaryFile(dir=root, prefix="pending-", suffix=".tmp", delete=False) as pending:

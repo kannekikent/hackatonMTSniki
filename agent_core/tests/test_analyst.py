@@ -96,6 +96,29 @@ class AnalystTests(unittest.TestCase):
         self.assertIn("field names",feedback)
         self.assertEqual(repair_feedback(receipt)["failed_checks"],2)
 
+    def test_c07_gate_categories_keep_only_fixed_public_diagnostics(self):
+        codes = (
+            "ml_vocabulary_mismatch", "ml_missing_unknown_semantics",
+            "ml_model_weights_mismatch", "ml_model_manifest_consistency",
+            "ml_preprocessing_provenance", "ml_prediction_consistency",
+            "ml_metrics_mismatch", "ml_invalid_execution_evidence",
+        )
+        for code in codes:
+            with self.subTest(code=code):
+                receipt = GateReceipt("negative", "b" * 64,
+                                      (Check(code, False, "PRIVATE_EXPECTED_VALUE"),))
+                feedback = repair_feedback(receipt)
+                self.assertEqual(feedback["public_diagnostics"][0]["code"], code)
+                self.assertTrue(feedback["public_diagnostics"][0]["label"])
+                self.assertTrue(feedback["actions"])
+                self.assertNotIn("PRIVATE_EXPECTED_VALUE", json.dumps(feedback))
+        unknown = GateReceipt("negative", "b" * 64,
+                              (Check("ml_metrics_mismatch_private_case", False, "PRIVATE_CASE"),))
+        feedback = repair_feedback(unknown)
+        self.assertEqual(feedback["public_diagnostics"], [])
+        self.assertNotIn("PRIVATE_CASE", json.dumps(feedback))
+        self.assertNotIn("ml_metrics_mismatch_private_case", json.dumps(feedback))
+
     def test_repair_uses_safe_actionable_feedback(self):
         failed=GateReceipt("r","a"*64,(Check("trusted_verification",False,"secret expected values"),))
         plan='{"role":"analyst","supported":true,"reason_category":"within_scope","steps":["Inspect and implement"]}'

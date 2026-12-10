@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+from secrets import randbelow
 from tempfile import NamedTemporaryFile, mkdtemp
 import unicodedata
 
@@ -14,8 +15,9 @@ from benchmark.safe_io import read_bytes, read_json, snapshot
 from contracts.types import ToolCall, ToolResult
 from data_platform.fixture import FIXTURE
 from file_read import MAX_CHUNK, protected_path, read_chunk
-from project_flow import ANALYTICS as PROJECT_ID, ANALYZE, ETL, FLOWS, REPORTS, etl_command
-from sandbox import DockerSandbox, SandboxError, capture, noop
+from ml_driver import MODEL, PUBLIC_PREDICT, PUBLIC_TRAIN, model_digest, public_phase
+from project_flow import ANALYTICS as PROJECT_ID, ANALYZE, ETL, FLOWS, ML, REPORTS, etl_command
+from sandbox import ML_ARGV, DockerSandbox, SandboxError, capture, noop
 from tool_feedback import TOOL_NAMES, ToolRejected, command_result, rejection, sandbox_rejection
 
 
@@ -50,12 +52,23 @@ def external_state(path: Path) -> Path:
     return root
 
 
-def register(db, root: Path, dataset: Path = FIXTURE, *, project_id=PROJECT_ID):
+def register(db, root: Path, dataset: Path | None = None, *, project_id=PROJECT_ID):
     flow = FLOWS[project_id]
     area = Path(mkdtemp(prefix="baseline-", dir=root))
     try:
         repo, evaluation = area / "repo", area / "evaluation"
-        meta = flow.materialize(repo, evaluation, dataset=dataset, allow_fixture_evidence=False)
+        options = {"challenge_seed": randbelow(2**32)} if project_id == ML else {}
+        source = dataset if project_id == ML else (dataset or FIXTURE)
+        meta = flow.materialize(repo, evaluation, dataset=source, allow_fixture_evidence=False, **options)
+        if project_id == ML:
+            from benchmark.ml_protocol import policy as ml_policy
+
+            ml_policy(evaluation)
+            metadata_valid = (meta["task_id"] == flow.task_id and all(
+                meta[phase + "_argv"] == list(argv) for phase, argv in ML_ARGV.items()
+            ))
+        else:
+            metadata_valid = meta["sandbox_argv"] == ["python", "-I", "-B", *flow.command]
         policy = read_json(evaluation, "policy.json")
         current = snapshot(repo)
         if (meta["project_id"] != project_id or policy["task_id"] != flow.task_id
@@ -63,9 +76,9 @@ def register(db, root: Path, dataset: Path = FIXTURE, *, project_id=PROJECT_ID):
                 or policy["allow_fixture_evidence"] is not False
                 or policy["baseline"] != current
                 or git(repo, "rev-parse", "HEAD").decode().strip() != meta["base_commit"]
-                or current["sha256"] != meta["baseline_sha256"]
+                or current["sha256"] != (meta["baseline"]["sha256"] if project_id == ML else meta["baseline_sha256"])
                 or set(meta["expected_artifacts"]) != set(flow.artifacts)
-                or meta["sandbox_argv"] != ["python", "-I", "-B", *flow.command]):
+                or not metadata_valid):
             raise ValueError("unverified_baseline")
         definition = json.loads((ROOT / "benchmark/tasks/dev.json").read_text(encoding="utf-8"))
         task = next(item["task"] for item in definition["tasks"] if item["eval_id"] == flow.task_id)
@@ -85,7 +98,8 @@ def register(db, root: Path, dataset: Path = FIXTURE, *, project_id=PROJECT_ID):
         """, (project_id, flow.title, task["description"], str(repo),
               meta["base_commit"], str(evaluation), meta["allowed_paths"], task["acceptance"] + [
                   "Report sections: Method, Results, Limitations, Reproduction. Run the public CLI after editing.",
-                  "Use " + " ".join(meta["sandbox_argv"]) + ".",
+                  *("Use python -I -B " + " ".join(command) + "."
+                    for command in ((PUBLIC_TRAIN, PUBLIC_PREDICT) if project_id == ML else (flow.command,))),
               ],
               flow.task_id, Jsonb(meta)))
         return meta["base_commit"]
@@ -127,12 +141,13 @@ def clone_candidate(row, state: Path, run_id, guard=noop):
     meta = row["materialization"]
     policy = read_json(evaluation, "policy.json")
     flow = FLOWS[row["project_id"]]
+    baseline_sha = meta["baseline"]["sha256"] if flow.project_id == ML else meta["baseline_sha256"]
     if (meta != read_json(evaluation, "materialization.json")
             or policy["task_id"] != flow.task_id
             or row["evaluation_task"] != flow.task_id or meta["project_id"] != flow.project_id
             or policy["base_commit"] != row["base_commit_sha"]
             or git(repo, "rev-parse", "HEAD", guard=guard).decode().strip() != row["base_commit_sha"]
-            or snapshot(repo)["sha256"] != meta["baseline_sha256"]):
+            or snapshot(repo)["sha256"] != baseline_sha):
         raise ValueError("baseline_changed")
     area = state / ("run-" + str(run_id))
     area.mkdir(mode=0o700)
@@ -141,7 +156,7 @@ def clone_candidate(row, state: Path, run_id, guard=noop):
         git(area, "clone", "--no-hardlinks", "--no-checkout", "--", str(repo), "commit", guard=guard)
         git(checkout, "checkout", "--detach", row["base_commit_sha"], guard=guard)
         shutil.copytree(checkout, candidate, symlinks=True, ignore=shutil.ignore_patterns(".git"))
-        if snapshot(candidate)["sha256"] != meta["baseline_sha256"]:
+        if snapshot(candidate)["sha256"] != baseline_sha:
             raise ValueError("checkout_changed")
         (candidate / "reports").mkdir(exist_ok=True, mode=0o755)
         # Docker's unprivileged user can read only this verified tree, even if
@@ -153,7 +168,7 @@ def clone_candidate(row, state: Path, run_id, guard=noop):
             for name in files:
                 child = Path(directory) / name
                 child.chmod(0o644 | (child.stat().st_mode & 0o111))
-        if snapshot(candidate)["sha256"] != meta["baseline_sha256"]:
+        if snapshot(candidate)["sha256"] != baseline_sha:
             raise ValueError("checkout_changed")
         return area, checkout, candidate, evaluation
     except Exception:
@@ -174,7 +189,11 @@ def command_plan(argv, cwd, project_id=PROJECT_ID):
     while args and args[0] in {"-I", "-B"}:
         args = args[1:]
     command = FLOWS[project_id].command
-    if args in (command, command[:1]):
+    if project_id == ML:
+        for phase, public in (("train", PUBLIC_TRAIN), ("predict", PUBLIC_PREDICT)):
+            if args == public:
+                return ML_ARGV[phase], phase
+    elif args in (command, command[:1]):
         if project_id == ETL:
             return etl_command("data/raw"), "tool"
         return ("python", "-I", "-B", *command[:-1], "/outputs/tool"), "tool"
@@ -191,6 +210,7 @@ class WorkspaceTools:
         self.sandbox = sandbox
         self.guard = guard
         self.project_id = project_id
+        self.trained_ml = None
 
     def cancelled(self):
         self.guard()
@@ -241,7 +261,7 @@ class WorkspaceTools:
             query = args["query"]
             if not isinstance(query, str) or not 1 <= len(query.strip()) <= 512:
                 raise ToolRejected("invalid_arguments")
-            allowed_docs = ("README.md", "schemas/advertising.json")
+            allowed_docs = ("README.md", "schemas/ctr_policy.json" if self.project_id == ML else "schemas/advertising.json")
             words = re.findall(r"\w+", query.lower())
             matches = []
             for doc in allowed_docs:
@@ -277,7 +297,18 @@ class WorkspaceTools:
             if type(timeout) not in {int, float} or not 0 < timeout <= 1200:
                 raise ToolRejected("invalid_arguments")
             argv, case = command_plan(args["argv"], args["cwd"], self.project_id)
-            if self.project_id == ETL and case == "tool":
+            if self.project_id == ML and case in {"train", "predict"}:
+                if case == "train":
+                    self.trained_ml = None
+                result, revision = public_phase(self.path, self.sandbox, case, self.guard, timeout, self.trained_ml)
+                if result.exit_code == 0 and case == "train":
+                    digest = model_digest(result.files[MODEL])
+                    for path, content in result.files.items():
+                        self.write(path, content)
+                    self.trained_ml = revision, digest
+                elif result.exit_code == 0:
+                    self.write("artifacts/predictions.csv", result.files["predictions.csv"])
+            elif self.project_id == ETL and case == "tool":
                 result = self.sandbox.execute_etl(self.path, argv, case=case, deadline=min(45, timeout),
                                                   guard=self.guard)
                 for path, content in result.files.items():
@@ -287,7 +318,10 @@ class WorkspaceTools:
                                               guard=self.guard)
                 for path, content in result.files.items():
                     self.write("reports/" + path, content)
-            return command_result(result)
+            stage = case if case in {"train", "predict"} else "unittest" if case is None else (
+                "pipeline" if self.project_id == ETL else "analyzer"
+            )
+            return command_result(result, project_id=self.project_id, stage=stage)
         raise ToolRejected("invalid_arguments" if name in TOOL_NAMES else "unknown_tool")
 
 

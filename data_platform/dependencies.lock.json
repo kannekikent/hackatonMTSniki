@@ -2,7 +2,7 @@
   "lock_version": 1,
   "python_target": "3.11",
   "third_party_dependencies": [],
-  "rationale": "C01–C05 use Python 3.11 standard library only, including CPU batch logistic regression. No third-party packages required.",
+  "rationale": "C01–C06 use Python 3.11 standard library only, including CPU batch logistic regression and trusted Docker CLI orchestration. No third-party Python packages required.",
   "python_license": "PSF-2.0",
   "tested_python": "3.11.18"
 }

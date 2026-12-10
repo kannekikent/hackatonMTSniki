@@ -52,7 +52,8 @@ class Coord07Tests(TestCase):
         )
         failed = self.port.call(self.command())
         self.assertEqual(failed.data, {"error": "command_failed", "exit_code": 1,
-                                       "exception_type": "SyntaxError", "path": "src/analyze.py", "line": 91})
+                                       "exception_type": "SyntaxError", "path": "src/analyze.py", "line": 91,
+                                       "command_stage": "analyzer", "failure_category": "invalid_python"})
         self.assertNotIn(SECRET, str(failed))
         for internal, public in (("timeout", "command_timeout"), ("output_limit", "command_output_limit"),
                                  ("docker_exec_failed", "artifacts_unavailable"), (SECRET, "execution_unavailable")):

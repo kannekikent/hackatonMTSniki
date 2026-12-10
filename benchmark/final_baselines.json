@@ -1,0 +1,95 @@
+{
+  "tasks": {
+    "final-analytics-001": {
+      "base_commit": "2a586a55e59e302eee0924049d2c047ef4eb7735",
+      "baseline_sha256": "620f70976d20d039b4ef5cdf316bfe038be6bd3518c704a8c16acd953f983871",
+      "file_count": 7,
+      "reproduced_twice": true
+    },
+    "final-analytics-002": {
+      "base_commit": "c73f41813c3f03691ecbe9d806c2dbfadd30eadb",
+      "baseline_sha256": "a9414aaa83edd629f749b845f5fe55785d67300a116091011f0bbce7f908cb32",
+      "file_count": 7,
+      "reproduced_twice": true
+    },
+    "final-analytics-003": {
+      "base_commit": "e90da49d3c1b850e252cfeac5b83e794281e7832",
+      "baseline_sha256": "bf2b16dc5387fecfcdb1bb4e5c3124a8239fd07dffb28d52c42a3d0811695bab",
+      "file_count": 7,
+      "reproduced_twice": true
+    },
+    "final-analytics-004": {
+      "base_commit": "9317289fec2f768e69ba38a9942cb455c7e8f075",
+      "baseline_sha256": "d2bf94c88a30fd8c9525015953c93a84276d9baa5b562bae662207999505c1d2",
+      "file_count": 7,
+      "reproduced_twice": true
+    },
+    "final-analytics-005": {
+      "base_commit": "c60bef092475c1992b723716be8928d2ccf9e07e",
+      "baseline_sha256": "b5d42648fc3825cb2c15ed585a13bbf5755465fe246f794822ac0bd61afed47c",
+      "file_count": 7,
+      "reproduced_twice": true
+    },
+    "final-etl-001": {
+      "base_commit": "decc0075aca9befbf41bd641f59216ee6f3d98ed",
+      "baseline_sha256": "1aad033bf6c7fd5f5b5858de9d1c4f888c70c687011e9e6057505c86eaadb4f5",
+      "file_count": 10,
+      "reproduced_twice": true
+    },
+    "final-etl-002": {
+      "base_commit": "da0dbd408cf5eb69e8a5b44e4d47575a899bc13e",
+      "baseline_sha256": "d426faabd84674c871b7d6560331e1cd1ff054fd9dd353237bde88230db72294",
+      "file_count": 10,
+      "reproduced_twice": true
+    },
+    "final-etl-003": {
+      "base_commit": "68a411cd69fa00816d8615401e0021612e1308d8",
+      "baseline_sha256": "9766c12177c4a38115e59a2346f7b829ec940efbf1221c91131ea5884432b663",
+      "file_count": 10,
+      "reproduced_twice": true
+    },
+    "final-etl-004": {
+      "base_commit": "542c0bc04a8c06a6419c559438dddc4de8ae8396",
+      "baseline_sha256": "1c2f5334435e974f6f2b3a13c059e9c9c74c93b7f4ba569fc2eb1ac07e67bc9f",
+      "file_count": 10,
+      "reproduced_twice": true
+    },
+    "final-etl-005": {
+      "base_commit": "ed0147037394c1333fba3adce464210772995b5b",
+      "baseline_sha256": "e15f94f4a11f63650fdd1c9dc9823dc85f9e0bfcdf29dfe2c1145cb5d436c8f8",
+      "file_count": 10,
+      "reproduced_twice": true
+    },
+    "final-ml-001": {
+      "base_commit": "72f6cdacfed12ce001eab6129661a041c5ce1615",
+      "baseline_sha256": "13a07dc27440ecadaf259ca920198ce0541a6fc94f5e4942066172856e2d5a56",
+      "file_count": 15,
+      "reproduced_twice": true
+    },
+    "final-ml-002": {
+      "base_commit": "f5fdad630ec44f9a039242d5dc1a33a8c1a876ca",
+      "baseline_sha256": "11b94773edc1b32329f02a642c268a23d7306ea335d02316759cfd7db92df37b",
+      "file_count": 15,
+      "reproduced_twice": true
+    },
+    "final-ml-003": {
+      "base_commit": "dc9ca69f6cfd521fd9c37242bd565b8b52f7de38",
+      "baseline_sha256": "012e16847081a33279792b5df5720349095b901147f06b180930403cd8b7db46",
+      "file_count": 13,
+      "reproduced_twice": true
+    },
+    "final-ml-004": {
+      "base_commit": "cbc82a05423b1eb12e6a975c23fe11695c2f479c",
+      "baseline_sha256": "a498d4f37a8ff28b31530639f5a95b361caf1852a1634dcd06db371f8d401e91",
+      "file_count": 15,
+      "reproduced_twice": true
+    },
+    "final-ml-005": {
+      "base_commit": "7d40ae5417befda2962e5f8306cb02f7f7941a2d",
+      "baseline_sha256": "89a03190a0721870cd9066917b013be8d4616da28e9769ac107e29e761e93ec6",
+      "file_count": 15,
+      "reproduced_twice": true
+    }
+  },
+  "version": "c06-final-baselines-v1"
+}

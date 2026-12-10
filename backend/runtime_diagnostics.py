@@ -1,6 +1,12 @@
 """Public diagnostic fields accepted from the trusted Agent Core event stream."""
 
+import re
+
+from contracts.types import RunContext
 from tool_feedback import TOOL_NAMES
+
+
+MAX_REPAIRS = 5
 
 
 ROUTING_ERRORS = frozenset({
@@ -11,7 +17,7 @@ ROUTING_ERRORS = frozenset({
     "routing_ambiguous_task",
 })
 
-# Mirror SAFE_CODES/STAGES from agent_core/runtime/recovery.py at fc327f2.
+# Mirror SAFE_CODES/STAGES from agent_core/runtime/recovery.py at 7b57ef9.
 # Keep the boundary local so a different Agent Core checkout cannot widen it.
 AGENT_ERRORS = ROUTING_ERRORS | frozenset({
     "access_denied", "ambiguous_task", "analyst_prerequisites_not_met", "api_error",
@@ -32,6 +38,8 @@ AGENT_ERRORS = ROUTING_ERRORS | frozenset({
     "transport_or_tls_error", "unknown_tool", "unsupported_command", "unsupported_cwd",
     "unsupported_project", "unsupported_public_command", "unsupported_task", "unverified_import",
     "write_outside_allowed_paths",
+    "baseline_source_reused", "unchanged_failed_source", "report_instead_of_source_repair",
+    "public_artifact_consistency_failed", "patch_context_mismatch", "repeated_failed_patch",
 })
 
 RUNTIME_ENUMS = {
@@ -47,7 +55,42 @@ RUNTIME_ENUMS = {
 }
 
 
-def runtime_fields(data, *, max_model_attempts):
+# The rejected request can exceed A's configured model context limit.
+MAX_CONTEXT_DIAGNOSTIC_BYTES = 16 * 1024 * 1024
+CONTEXT_ROLES = ("system", "user", "assistant", "function", "functions")
+COMPACTION_CATEGORIES = ("old_history", "requirements", "sources", "diagnostic")
+PATCH_ERRORS = frozenset({"patch_context_mismatch", "repeated_failed_patch"})
+PATCH_REASONS = frozenset({"zero_matches", "multiple_matches", "stale_source_revision", "incompatible_format"})
+TRANSPORT_CATEGORIES = frozenset({"connect", "read", "protocol", "other"})
+SOURCE_SHA256 = re.compile(r"[a-f0-9]{64}")
+
+
+def bounded_int(value, maximum):
+    return type(value) is int and 0 <= value <= maximum
+
+
+def runtime_status_fields(data):
+    safe = {}
+    context_bytes = data.get("context_bytes")
+    if bounded_int(context_bytes, MAX_CONTEXT_DIAGNOSTIC_BYTES):
+        safe["context_bytes"] = context_bytes
+        if data.get("history_reset") is True:
+            keys, categories = COMPACTION_CATEGORIES, data.get("categories")
+            safe["history_reset"] = True
+        else:
+            keys, categories = CONTEXT_ROLES, data.get("context_categories")
+        if isinstance(categories, dict):
+            counts = {key: categories[key] for key in keys
+                      if bounded_int(categories.get(key), MAX_CONTEXT_DIAGNOSTIC_BYTES)}
+            if counts:
+                safe["context_categories"] = counts
+    transport = data.get("transport_category")
+    if isinstance(transport, str) and transport in TRANSPORT_CATEGORIES:
+        safe["transport_category"] = transport
+    return safe
+
+
+def runtime_fields(data, *, max_model_attempts, max_repairs=RunContext.max_repairs):
     if not isinstance(data, dict):
         return {}
     code = data.get("code")
@@ -61,13 +104,24 @@ def runtime_fields(data, *, max_model_attempts):
             safe[key] = value
     if type(data.get("recoverable")) is bool:
         safe["recoverable"] = data["recoverable"]
-    for key, maximum in (("correction_limit", 2), ("correction_attempt", 2),
+    repair_cap = min(max_repairs, MAX_REPAIRS)
+    for key, maximum in (("correction_limit", repair_cap), ("correction_attempt", repair_cap),
                          ("model_attempts", max_model_attempts)):
         value = data.get(key)
         if type(value) is int and 0 <= value <= maximum:
             safe[key] = value
-    if safe.get("correction_attempt", 0) > safe.get("correction_limit", 2):
+    if safe.get("correction_attempt", 0) > safe.get("correction_limit", repair_cap):
         del safe["correction_attempt"]
     if "tool_name" in data and data["tool_name"] in (None, *TOOL_NAMES):
         safe["tool_name"] = data["tool_name"]
+    if code in PATCH_ERRORS:
+        reason = data.get("reason")
+        if isinstance(reason, str) and reason in PATCH_REASONS:
+            safe["reason"] = reason
+        count = data.get("match_count")
+        if bounded_int(count, 1000):
+            safe["match_count"] = count
+        digest = data.get("current_source_sha256")
+        if isinstance(digest, str) and SOURCE_SHA256.fullmatch(digest):
+            safe["current_source_sha256"] = digest
     return safe

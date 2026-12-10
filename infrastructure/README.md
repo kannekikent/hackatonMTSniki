@@ -218,9 +218,15 @@ UTF-8 и максимальный размер фрагмента от 1 до 70
 например `invalid_arguments`, `unsupported_command`, `command_failed`
 или `artifacts_unavailable`. Если A03-FIX остановил запрос до ToolPort,
 записывается только его согласованная публичная категория (например,
-`root_cwd_required`), без недоставленных аргументов. Для неуспешной команды с известным кодом
-выхода есть `exit_code`. Сырые stdout/stderr не пересылаются. Если файл
-прочитан частично, `data.truncated=true` и `data.next_offset` дают
+`root_cwd_required`). Неуспешная публичная команда публикует событие
+`command_failed` с фазой, фиксированной категорией и кодом выхода. При наличии
+распознанного traceback сохраняются класс исключения, путь публичного
+исходника проекта и номер строки. Для unittest поле `public_diagnostic`
+содержит `visibility: "public"`, `test_path`, `test_name` и, когда строка
+публичного `assertEqual` совпала, ограниченные числовые или булевы
+`expected` и `actual`. Значения диагностические. Сырые stdout/stderr,
+исключения, произвольные строки и данные независимого grader исключены.
+Если файл прочитан частично, `data.truncated=true` и `data.next_offset` дают
 точку продолжения. Для полного текста соберите непрерывный диапазон
 от нуля до EOF. Последняя страница отдельно может начинаться после нуля.
 
@@ -228,8 +234,10 @@ UTF-8 и максимальный размер фрагмента от 1 до 70
 очищенный `$B03_STATE/failure-diagnostics/unverified-<run_id>.json` перед
 удалением workspace. Это материалы оператора с пометкой `UNVERIFIED`,
 не результат задачи и не артефакт API. Сохраняются только UUID, публичные
-коды, нормализованные разрешённые аргументы, коды исполнения, публичные
-категории gate и диапазоны изменённых строк известных файлов. Текст
+коды, нормализованные разрешённые аргументы, диагностика публичных команд,
+публичные категории gate и диапазоны добавленных, изменённых и удалённых
+разрешённых исходников и артефактов. Для файлов сверх лимита остаётся
+метка об опущенных деталях. Текст
 строк, stdout/stderr, содержимое запросов к модели и входы grader
 не сохраняются. В журнале до 48 вызовов, до 32 KiB на запись. Каталог
 доступен только владельцу. Worker удаляет записи старше 7 суток и
@@ -299,3 +307,70 @@ task/project/inputs/exit/output для шести случаев. Публика
 результата доступны `daily_campaign.csv`, `metrics.json`, `report.md`,
 `changes.diff` и `grader.json`. Пароли и evaluation_dir не монтируются.
 Инфраструктурный прогон без модели и запуск реального A04 фиксируются отдельно.
+
+## B06 · прогноз CTR (C05)
+
+Запустите локальный Compose и настройте окружение доверенного worker по B03.
+Сначала зарегистрируйте C04 baseline. По умолчанию используется
+синтетический набор на 30 000 показов. Для другого набора передайте
+`--dataset /absolute/path/to/dataset.json`. Каталог `B03_STATE` храните
+вне репозитория и в домашней директории оператора с правами `0700`.
+
+```sh
+PYTHONPATH="$PWD" uv run --directory backend --frozen python -m worker \
+  --register --project ads-ml --state-dir "$B03_STATE"
+curl -fsS http://127.0.0.1:5173/api/v1/projects
+```
+
+В интерфейсе выберите «Рекламный ML · прогноз CTR». Укажите задачу
+`dev-ml-001` с запросом исправить обучение CTR и получить воспроизводимый
+прогноз. Для автономного исполнения нужен доверенный checkout Agent Core
+с реализованным профилем A05 и поддержкой URL провайдера. Передайте
+`GIGACHAT_CREDENTIALS` через локальное защищённое окружение, а параметры
+модели задайте в той же оболочке.
+
+```sh
+export GIGACHAT_MODEL=GigaChat-3-Ultra
+export GIGACHAT_BASE_URL=https://api.giga.chat/v1
+PYTHONPATH="$PWD" uv run --directory backend --frozen python -m worker \
+  --real --project ads-ml --state-dir "$B03_STATE"
+```
+
+Worker проверяет профиль перед claim. B06 передаёт переменные доверенному
+процессу Agent Core. Сетевой клиент и обработка URL остаются в Agent Core.
+
+ToolPort принимает публичные команды из [C05](../benchmark/docs/C05.md).
+
+```sh
+python -I -B src/train.py --data-dir data --output-dir artifacts --report-dir reports
+python -I -B src/predict.py --model artifacts/model.json --features data/test_features.csv --output artifacts/predictions.csv
+```
+
+Gate выполняет в отдельных контейнерах train и predict для primary, repeat,
+variant (6000), validation_shift, inference_shift, empty и single_class.
+`repeat` начинает с чистого состояния и проверяет воспроизводимость.
+Train получает train/validation CSV. Predict получает test features и
+проверенную JSON-модель от остановленного train. Бюджет на контейнер —
+1 CPU, 512 MiB, 64 PID. Время исполнения ограничено 120 с для train и 30 с
+для predict. Запуски используют отдельные выходы и изолированные проекции.
+
+После независимой проверки доступны Git-коммит, `changes.diff`, `grader.json`,
+`model.json`, `feature_manifest.json`, `predictions.csv`, `metrics.json` и
+`report.md`. В `grader.json` отдельно указаны канонический digest платформы,
+C05 snapshot digest и SHA политики, модели и артефактов. Из интерфейса
+проверенный результат можно принять или отклонить.
+
+
+## B07 · экспериментальный бюджет исправлений
+
+Штатный доверенный worker передаёт Agent Core `max_repairs=2`. Для
+контрольной серии с совместимым Agent Core из FINAL-REPAIR-FIX (A03, A04,
+A05) можно явно передать до пяти исправлений на задачу.
+
+```sh
+PYTHONPATH="$PWD" uv run --directory backend --frozen python -m worker \
+  --real --once --project ads-analytics --state-dir "$B03_STATE" --max-repairs 5
+```
+
+Эта настройка доступна оператору через CLI worker. Бюджет
+запросов к модели, таймаут задачи и требования к независимой проверке прежние.

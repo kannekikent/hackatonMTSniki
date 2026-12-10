@@ -17,10 +17,10 @@ from psycopg.types.json import Jsonb
 from contracts.types import AgentOutcome, EventKind, Role, RunContext, Status, ToolCall
 from failure_diagnostics import FailureDiagnostics, LOG as DIAGNOSTICS_LOG, maintain
 from gate import TrustedGate, prepare_publication
-from project_flow import ETL, FLOWS
-from runtime_diagnostics import AGENT_ERRORS, ROUTING_ERRORS, runtime_fields
+from project_flow import ETL, FLOWS, ML
+from runtime_diagnostics import AGENT_ERRORS, ROUTING_ERRORS, runtime_fields, runtime_status_fields
 from sandbox import SandboxError, kill_process
-from tool_feedback import TOOL_NAMES, public_preflight
+from tool_feedback import TOOL_NAMES, command_diagnostic, public_preflight
 from worker import LostLease, append_event
 from workspace import PROJECT_ID, ROOT, WorkspaceTools, clone_candidate
 
@@ -163,7 +163,8 @@ def send(process, body):
     process.stdin.flush()
 
 
-def agent_event(queue, job, message, *, expected_role=Role.ANALYST, max_model_attempts=RunContext.max_calls):
+def agent_event(queue, job, message, *, expected_role=Role.ANALYST, max_model_attempts=RunContext.max_calls,
+                max_repairs=RunContext.max_repairs):
     kind = EventKind(message["kind"])
     data = message["data"]
     if not isinstance(data, dict):
@@ -191,10 +192,18 @@ def agent_event(queue, job, message, *, expected_role=Role.ANALYST, max_model_at
             safe = usage_fields(data)
         elif kind == EventKind.STATUS:
             routing = routing_fields(data.get("routing"))
+            safe = runtime_status_fields(data)
             if routing:
                 safe["routing"] = routing
+            elif safe.get("history_reset"):
+                event_message = "Trusted context compacted."
+            elif "context_bytes" in safe:
+                event_message = "Model context limit reached."
+            elif "transport_category" in safe:
+                event_message = "Provider transport error."
         elif kind == EventKind.ERROR:
-            diagnostic = runtime_fields(data.get("runtime"), max_model_attempts=max_model_attempts)
+            diagnostic = runtime_fields(data.get("runtime"), max_model_attempts=max_model_attempts,
+                                        max_repairs=max_repairs)
             routing = routing_fields(data.get("routing"), limit_event=True)
             if diagnostic:
                 event_message = diagnostic["code"]
@@ -228,6 +237,11 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard, *, diagnos
             if action == "tool":
                 request = ToolCall(**message["request"])
                 tool_result = tools.call(request)
+                if (command := command_diagnostic(request, tool_result)):
+                    with queue.db.transaction():
+                        queue._lock_active(job)
+                        append_event(queue.db, job.run_id, EventKind.ERROR.value, command["error"],
+                                     {"name": "run_command", **command})
                 if diagnostics is not None:
                     diagnostics.tool(request, tool_result)
                 result = asdict(tool_result)
@@ -235,12 +249,17 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard, *, diagnos
                 result = {"cancelled": tools.cancelled()}
             elif action == "emit":
                 event_data = agent_event(queue, job, message, expected_role=gate.flow.role,
-                                         max_model_attempts=context.max_calls)
-                if diagnostics is not None and message["kind"] == EventKind.ERROR:
-                    if "runtime" in event_data:
-                        diagnostics.runtime(event_data["runtime"])
-                    elif "name" in event_data:
-                        diagnostics.append({**event_data, "stage": "agent_preflight", "ok": False})
+                                         max_model_attempts=context.max_calls, max_repairs=context.max_repairs)
+                if diagnostics is not None:
+                    if message["kind"] == EventKind.ERROR:
+                        if "runtime" in event_data:
+                            diagnostics.runtime(event_data["runtime"])
+                        elif "name" in event_data:
+                            diagnostics.append({**event_data, "stage": "agent_preflight", "ok": False})
+                    elif message["kind"] == EventKind.STATUS:
+                        status = {key: value for key, value in event_data.items() if key != "routing"}
+                        if status:
+                            diagnostics.status(status)
                 result = {}
             elif action == "gate":
                 if not queue.advance(job, Status.VALIDATING):
@@ -264,16 +283,23 @@ def invoke_agent(executable, context, tools, gate, queue, job, guard, *, diagnos
     raise ValueError("agent_disconnected")
 
 
-def verify_etl_publication(proof, job, receipt, commit):
-    flow = FLOWS[ETL]
+def verify_project_publication(proof, job, receipt, commit, *, project_id=ETL):
+    flow = FLOWS[project_id]
     execution = proof.get("execution") if isinstance(proof, dict) else None
     if (not isinstance(execution, dict)
             or proof.get("task_id") != str(job.task.task_id) or proof.get("run_id") != str(job.run_id)
             or proof.get("receipt_id") != receipt.receipt_id or proof.get("commit_sha") != commit
             or proof.get("candidate_sha256") != receipt.candidate_sha256
             or execution.get("task_id") != flow.task_id
-            or execution.get("project_id") != ETL):
+            or execution.get("project_id") != project_id):
         raise ValueError("publication_run_mismatch")
+
+
+def record_ml_progress(queue, job, phase, state):
+    with queue.db.transaction():
+        queue._lock_active(job)
+        append_event(queue.db, job.run_id, EventKind.STATUS.value, f"ML {phase} {state}.",
+                     {"verification": {"phase": phase, "state": state}})
 
 
 def publish(queue, job, receipt, commit, files, guard):
@@ -283,9 +309,17 @@ def publish(queue, job, receipt, commit, files, guard):
     if (len(files) != len(expected_files) or {name for name, _, _ in files} != expected_files
             or not all(data for _, _, data in files)):
         raise ValueError("publication_artifacts_required")
-    if flow.project_id == ETL:
-        proof = next(content for name, _, content in files if name == "grader.json")
-        verify_etl_publication(json.loads(proof), job, receipt, commit)
+    if flow.project_id in {ETL, ML}:
+        proof = json.loads(next(content for name, _, content in files if name == "grader.json"))
+        verify_project_publication(proof, job, receipt, commit, project_id=flow.project_id)
+        if flow.project_id == ML:
+            phases = proof["execution"]["cases"]["primary"]["phases"]
+            expected = {Path(path).name: digest for phase in phases.values()
+                        for path, digest in phase["files"].items()}
+            actual = {name: sha256(content).hexdigest() for name, _, content in files
+                      if name not in {"grader.json", "changes.diff"}}
+            if actual != expected:
+                raise ValueError("publication_artifact_mismatch")
     with queue.db.transaction():
         row = queue._lock_active(job)
         if row["cancel_requested_at"] is not None:
@@ -324,7 +358,8 @@ def publish(queue, job, receipt, commit, files, guard):
             raise RunInterrupted("run_deadline")
 
 
-def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int, *, project_id=PROJECT_ID):
+def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int, *,
+              project_id=PROJECT_ID, max_repairs=RunContext.max_repairs):
     maintain(state)
     queue.recover()
     job = queue.claim(project_id)
@@ -346,8 +381,9 @@ def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int,
             return True
         tools = WorkspaceTools(candidate, job.task.allowed_paths, sandbox, guard, project_id=project_id)
         gate = TrustedGate(candidate, evaluation, area, job.task.allowed_paths, sandbox, guard,
-                           project_id=project_id, run_id=job.run_id, task_id=job.task.task_id)
-        context = replace(job.context(), timeout_s=timeout)
+                           project_id=project_id, run_id=job.run_id, task_id=job.task.task_id,
+                           progress=lambda phase, stage: record_ml_progress(queue, job, phase, stage))
+        context = replace(job.context(), timeout_s=timeout, max_repairs=max_repairs)
         outcome = invoke_agent(executable, context, tools, gate, queue, job, guard,
                                diagnostics=diagnostics)
         if not outcome.succeeded:
