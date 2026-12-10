@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from benchmark.etl_protocol import CASE_ORDER as ETL_CASES, policy as etl_policy
 from benchmark.execution import collect_execution, stage_inputs
+from benchmark.ml_feedback import public_ml_feedback
 from benchmark.reference import validate_metrics, validate_report
 from benchmark.safe_io import read_bytes, read_json, snapshot
 from benchmark.specs import validate_grade_result
@@ -247,8 +248,11 @@ class TrustedGate:
             grade = json.loads(raw)
             validate_grade_result(grade)
             if code == 1 and not grade["passed"]:
-                failed = next(check["name"] for check in grade["checks"] if not check["passed"])
-                return rejected(receipt_id, digest, GRADE_HINTS.get(failed, "trusted_verification"))
+                failed = next((check for check in grade["checks"] if not check["passed"]), None)
+                if self.flow.project_id == ML and (feedback := public_ml_feedback(failed)) is not None:
+                    return rejected(receipt_id, digest, feedback["name"], detail=feedback["detail"])
+                return rejected(receipt_id, digest, GRADE_HINTS.get(
+                    failed["name"] if failed else None, "trusted_verification"))
             if code != 0:
                 raise ValueError("grader_inconsistent")
             validate_evidence(grade, execution, frozen, project_id=self.flow.project_id, policy_hash=policy_hash)
