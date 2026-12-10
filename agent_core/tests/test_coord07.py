@@ -249,6 +249,19 @@ class Coord07Tests(unittest.TestCase):
         self.assertEqual(events[-1].kind, "gate")
         self.assertNotIn("PRIVATE_EXPECTED_VALUE", json.dumps(sdk.call_args.args[0]))
 
+    def test_negative_gate_delivers_fixed_c07_category_to_repair_request(self):
+        failed = GateReceipt("negative", "b" * 64,
+            (Check("ml_preprocessing_provenance", False, "PRIVATE_FIT_IDS"),))
+        gate = Gate([failed, Gate().receipts[0]])
+        outcome, _, gate, sdk, _ = self.execute(
+            [*discovery(), write(), *finish(), write(SOURCE + '# repaired\n'), *finish()], gate=gate)
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(gate.calls, 2)
+        delivered = json.dumps([call.args[0]["messages"] for call in sdk.call_args_list])
+        self.assertIn('ml_preprocessing_provenance', delivered)
+        self.assertIn('preprocessing provenance', delivered)
+        self.assertNotIn('PRIVATE_FIT_IDS', delivered)
+
     def test_tool_failure_can_be_corrected_without_losing_budget(self):
         tools = MemoryTools()
         original = tools.call
