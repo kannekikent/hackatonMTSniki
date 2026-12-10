@@ -26,3 +26,7 @@ CLI: единственный JSON в stdout, exit 0 = прошёл, 1 = не п
 - [План 15 dev + 15 final](docs/TASK_PLAN.md).
 
 Grader, исходники платформы, policy, эталоны, execution receipts и evaluation_dir не копируются и не монтируются в agent workspace или в execution-контейнер. Готовых исполняемых final задач сейчас 0/15: final_plan.json — план, не benchmark results. Python-пакетов сверх стандартной библиотеки нет; lock: data_platform/dependencies.lock.json.
+
+## C06
+
+[15 task contracts](final_manifest.json), [baseline Git SHA](final_baselines.json), [private commitment](final_commitment.json). [C06 integration/readiness](docs/C06.md), [quality regression](docs/C06_QUALITY.md), [matched experiment](docs/C06_EXPERIMENT.md). Реальных sandbox-verified final задач пока 0/15; closed пакеты локально у координатора, в Git не входят. Официальный эксперимент не разрешён и не запускался.
