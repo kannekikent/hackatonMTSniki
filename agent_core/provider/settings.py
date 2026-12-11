@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 import math
 import os
+from urllib.parse import urlsplit
 
 from contracts.types import Role
 from agent_core.runtime.budget import AgentError
@@ -20,9 +21,14 @@ class GatewaySettings:
     max_context_bytes: int = 65536
     max_output_chars: int = 16384
     max_tool_result_bytes: int = 8192
-    max_tokens: int = 1024
+    max_tokens: int = 4096
+    base_url: str = "https://gigachat.devices.sberbank.ru/api/v1"
 
     def __post_init__(self):
+        endpoint = urlsplit(self.base_url) if isinstance(self.base_url, str) else None
+        if (endpoint is None or endpoint.scheme != "https" or not endpoint.hostname
+                or endpoint.username or endpoint.password or endpoint.query or endpoint.fragment):
+            raise AgentError("invalid_provider_configuration")
         if (not isinstance(self.credentials, str) or not self.credentials
                 or not isinstance(self.model, str) or not self.model.strip()):
             raise AgentError("missing_provider_configuration")
@@ -57,6 +63,8 @@ class GatewaySettings:
                 max_retries=int(os.environ.get("GIGACHAT_MAX_RETRIES", "2")),
                 max_context_bytes=int(os.environ.get("AGENT_MAX_CONTEXT_BYTES", "65536")),
                 max_tool_result_bytes=int(os.environ.get("AGENT_MAX_TOOL_RESULT_BYTES", "8192")),
+                max_tokens=int(os.environ.get("GIGACHAT_MAX_TOKENS", "4096")),
+                base_url=os.environ.get("GIGACHAT_BASE_URL") or "https://gigachat.devices.sberbank.ru/api/v1",
             )
         except (TypeError, ValueError):
             raise AgentError("invalid_provider_configuration") from None

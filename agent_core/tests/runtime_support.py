@@ -6,10 +6,21 @@ from gigachat.models import Messages
 
 from contracts.types import Check, GateReceipt, RunContext, Task, ToolResult
 from agent_core.provider import GatewaySettings
+from agent_core.runtime.runner import AgentRuntime
+
+
+class CoreRuntime(AgentRuntime):
+    """Isolate existing generic loop tests from the production Analyst policy.
+
+    The real entry point always constructs the production runtime. Full staged
+    Analyst integration is covered separately using the real ModelGateway.
+    """
+    def _workflow(self, context, reads):
+        return None
 
 
 SECRET = "offline-credential-secret"
-PLAN = '{"role":"analyst","steps":["Inspect files","Prepare candidate","Report"]}'
+PLAN = '{"role":"analyst","supported":true,"reason_category":"within_scope","steps":["Inspect files","Prepare candidate","Report"]}'
 
 
 def settings(**changes):
@@ -17,7 +28,7 @@ def settings(**changes):
 
 
 def context(**changes):
-    task = Task("task", "Synthetic task", "Prepare a small candidate", "project",
+    task = Task("task", "Synthetic task", "Prepare a small candidate", "ads-analytics",
                 ("src/", "reports/"), ("Trusted checks pass",))
     return replace(RunContext("run", task, "base", max_calls=10, timeout_s=5, max_repairs=0), **changes)
 
