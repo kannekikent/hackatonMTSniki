@@ -8,6 +8,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from contracts.types import EventKind, Role, Status
+from final_tasks import final_tasks
 from projects import registered_projects
 from worker import append_event, ensure_transition
 
@@ -175,12 +176,14 @@ def create_task(request: Request, body: TaskInput):
     if not project.runnable:
         raise ApiError(409, "project_unavailable", "The project is not ready for execution.")
     task_id = uuid4()
+    spec = final_tasks().get(project.project_id)
+    title, description = (spec["title"], spec["description"]) if spec else (body.title, body.description)
     with request.app.state.database.connect(row_factory=dict_row) as db:
         db.execute("""
             INSERT INTO mts.tasks
                 (task_id, project_id, title, description, allowed_paths, acceptance, base_commit_sha)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
-        """, (task_id, project.project_id, body.title, body.description,
+        """, (task_id, project.project_id, title, description,
               list(project.allowed_paths), list(project.acceptance), project.base_commit_sha))
         return get_task(db, task_id)
 
