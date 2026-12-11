@@ -30,12 +30,13 @@ class ExecutionController:
             return None
         for kind, argv in w.commands:
             if kind not in w.executed:
-                return ToolCall("run_command", {"argv": ["python", "-B", *argv], "cwd": ".", "timeout_s": 120})
+                command = w.command_argv(argv) if hasattr(w, "command_argv") else ["python", "-B", *argv]
+                return ToolCall("run_command", {"argv": command, "cwd": ".", "timeout_s": 120})
         for path in w.artifacts_required:
             if path not in w.artifacts:
                 item = w.reads.files.get(path)
                 return ToolCall("read_file", {"path": path, "offset": item.next_offset if item and not item.complete else 0,
-                                             "limit": 1024 if w.reads.dataset(path) else 7000})
+                                             "limit": 1024 if w.reads.dataset(path) or path in w.reads.bounded_artifacts else 7000})
         return None
 
     def failure(self, call, result):

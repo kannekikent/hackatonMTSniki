@@ -18,6 +18,7 @@ class ReadTracker:
         self.incomplete = set()
         self.sampled = set()
         self.sample_bytes = 0
+        self.bounded_artifacts = set()
 
     @staticmethod
     def dataset(path):
@@ -27,6 +28,9 @@ class ReadTracker:
         if call.name != "read_file":
             return call
         args = dict(call.args)
+        if args["path"] in self.bounded_artifacts:
+            args["limit"] = min(args.get("limit", 1024), 1024)
+            return ToolCall(call.name, args)
         if self.dataset(args["path"]):
             if self.sample_bytes >= 8192:
                 raise AgentError("dataset_sample_budget_exceeded")
@@ -41,6 +45,13 @@ class ReadTracker:
         path = call.args["path"]
         raw = result.text.encode("utf-8")
         meta = result.data
+        if path in self.bounded_artifacts:
+            total, offset = meta.get("total_bytes"), meta.get("offset")
+            if (type(total) is not int or total < 1 or type(offset) is not int or offset != 0
+                    or not raw or len(raw) > 1024 or len(raw) > total or clipped):
+                raise AgentError("invalid_read_metadata")
+            self.sampled.add(path)
+            return
         has_pages = any(k in meta for k in ("offset", "next_offset", "total_bytes"))
         if has_pages:
             offset, total, nxt, truncated = (meta.get(k) for k in ("offset", "total_bytes", "next_offset", "truncated"))

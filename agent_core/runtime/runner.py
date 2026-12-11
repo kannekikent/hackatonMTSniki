@@ -20,6 +20,7 @@ from .execution import ExecutionController
 from .context import compact
 from agent_core.agents.analyst.workflow import AnalystWorkflow, PLAN_FUNCTION, PLAN_SCHEMA
 from agent_core.agents.profiles import project_profile
+from agent_core.agents.final_workflow import FinalWorkflow, FINAL_INSTRUCTIONS
 from agent_core.agents.routing import classify, ROUTING_FUNCTION, ROUTING_FUNCTIONS
 
 
@@ -34,6 +35,8 @@ class AgentRuntime:
         self.read_only = read_only
 
     def _workflow(self, context, reads):
+        if (not self.read_only and any("protected public task.json" in item for item in context.task.acceptance)):
+            return FinalWorkflow(reads, context.task.project_id, context.task.allowed_paths)
         if context.task.project_id == "ads-ml" and not self.read_only:
             from agent_core.agents.ml_engineer.workflow import MLWorkflow
             return MLWorkflow(reads)
@@ -120,8 +123,22 @@ class AgentRuntime:
             ])
             messages[0]["content"] = (
                 "Execute the accepted plan within task constraints and trusted tool boundaries.\n"
-                + profile.instructions
+                + (FINAL_INSTRUCTIONS if isinstance(workflow, FinalWorkflow) else profile.instructions)
             )
+            if isinstance(workflow, FinalWorkflow):
+                listings = []
+                for directory in ("src", "data"):
+                    result = self._tool(ToolCall("list_files", {"path": directory}),
+                                        context, tools, budget, safe_emit)
+                    if not result.ok:
+                        raise AgentError("public_listing_unavailable")
+                    listings.append(result.text)
+                workflow.set_listing(*listings)
+                discovery_started = True
+                messages.append({"role": "user", "content": json.dumps({
+                    "trusted_public_listing": {"sources": workflow.public_sources,
+                                               "inputs": workflow.public_inputs},
+                    "next": "Read protected task.json completely before planning or editing."})})
             functions = FUNCTIONS
             if self.read_only:
                 # No production editing instructions or automatic report write in this mode.
@@ -215,6 +232,9 @@ class AgentRuntime:
                         content = self._tool_content(result)
                         reads.observe(automatic, result, clipped=bool(json.loads(content).get("truncated")))
                         workflow.observe(automatic, result)
+                        if automatic.name == "read_file" and automatic.args["path"] in reads.bounded_artifacts:
+                            content = self._tool_content(replace(result, data={**result.data,
+                                "inspection_kind": "bounded_artifact_prefix", "complete_file": False}))
                         messages.append({"role": "user", "content": "Runtime public verification "
                                          + json.dumps(automatic.args) + ": " + content})
                         if not result.ok:
@@ -380,15 +400,23 @@ class AgentRuntime:
                             continue
                         raise AgentError("discovery_step_required")
                     if result is None:
-                        call = reads.request(call)
-                        stage = "tool_dispatch"
-                        dispatched = True
                         try:
-                            result = self._tool(call, context, tools, budget, safe_emit)
+                            call = reads.request(call)
                         except AgentError as error:
-                            if not workflow or str(error) != "tool_failed":
+                            if str(error) != "dataset_sample_budget_exceeded" or not isinstance(workflow, FinalWorkflow):
                                 raise
-                            result = ToolResult(False, "tool_failed: inspect the public request and correct its cause.")
+                            workflow.sample_budget_exhausted = True
+                            result = ToolResult(False, "dataset_sample_budget_exceeded: no more public dataset bytes are available; use already inspected materials.",
+                                                {"error": "dataset_sample_budget_exceeded", "remaining_bytes": 0})
+                        if result is None:
+                            stage = "tool_dispatch"
+                            dispatched = True
+                            try:
+                                result = self._tool(call, context, tools, budget, safe_emit)
+                            except AgentError as error:
+                                if not workflow or str(error) != "tool_failed":
+                                    raise
+                                result = ToolResult(False, "tool_failed: inspect the public request and correct its cause.")
                     else:
                         safe_emit(Event(EventKind.ERROR, "Tool request rejected before dispatch",
                                         {"name": call.name, "code": result.text.split(":", 1)[0]}))
@@ -418,10 +446,14 @@ class AgentRuntime:
                             discovery_started = True
                     if dispatched and not result.ok:
                         diagnose(result.data.get("error", "tool_failed"), recoverable=True, tool_name=call.name)
-                    if call.name == "read_file" and reads.dataset(call.args["path"]):
+                    if (call.name == "read_file" and reads.dataset(call.args["path"])
+                            and call.args["path"] not in reads.bounded_artifacts):
                         content = self._tool_content(replace(result, data={**result.data,
                             "inspection_kind": "bounded_dataset_sample", "complete_file": False,
                             "sample_budget_remaining": max(0, 8192 - reads.sample_bytes)}))
+                    elif call.name == "read_file" and call.args["path"] in reads.bounded_artifacts:
+                        content = self._tool_content(replace(result, data={**result.data,
+                            "inspection_kind": "bounded_artifact_prefix", "complete_file": False}))
                     if not dispatched:
                         # A preflight rejection is explanatory feedback, not a claimed
                         # successful function execution. Avoid invalid native history.
