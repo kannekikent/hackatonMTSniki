@@ -13,6 +13,7 @@ from contracts.types import (
     AgentOutcome, EventSink, GatePort, RunContext, Status, Task, ToolPort, can_transition,
 )
 from database import DatabaseSettings
+from final_tasks import final_tasks
 from projects import FIXTURE_ID
 from runtime_diagnostics import MAX_REPAIRS
 
@@ -239,13 +240,19 @@ def main():
     parser.add_argument("--once", action="store_true", help="run one recovery and claim cycle")
     parser.add_argument("--state-dir", help="private host directory outside the platform checkout")
     parser.add_argument("--dataset", help="trusted dataset for registration")
-    parser.add_argument("--project", choices=("ads-analytics", "ads-etl", "ads-ml"), default="ads-analytics")
+    parser.add_argument("--project", choices=("ads-analytics", "ads-etl", "ads-ml", *final_tasks()),
+                        default="ads-analytics")
+    parser.add_argument("--final-runtime-bundle", help="register all C06 definitions from this verified private directory")
     parser.add_argument("--timeout", type=int, default=1200)
     parser.add_argument("--max-repairs", type=int, choices=range(MAX_REPAIRS + 1),
                         default=RunContext.max_repairs, help="trusted repair budget for the real worker (default: 2)")
     args = parser.parse_args()
     if args.fake and os.environ.get("B02_FIXTURE_MODE") != "1":
         parser.error("--fake requires B02_FIXTURE_MODE=1")
+    if args.final_runtime_bundle and (not args.register or args.dataset):
+        parser.error("--final-runtime-bundle requires --register without --dataset")
+    if args.register and args.project in final_tasks() and not args.final_runtime_bundle:
+        parser.error("use --register --final-runtime-bundle to register all C06 definitions")
     if not args.fake and not args.state_dir:
         parser.error("--state-dir is required")
     if not 1 <= args.timeout <= 1200:
@@ -266,6 +273,12 @@ def main():
 
                 state = external_state(Path(args.state_dir))
                 if args.register:
+                    if args.final_runtime_bundle:
+                        from final_registry import register_all
+
+                        registered = register_all(db, state, Path(args.final_runtime_bundle))
+                        print(f"Registered {len(registered)} C06 definitions for controlled verification.")
+                        return
                     sha = register(db, state, project_id=args.project, **({"dataset": Path(args.dataset).absolute()}
                                                  if args.dataset else {}))
                     print(f"Registered {args.project} at {sha}.")
@@ -281,8 +294,14 @@ def main():
                     raise SystemExit("An implemented A04 Data Engineer profile is required for ads-etl.")
                 if args.project == "ads-ml" and not supported_profile(executable, ROOT, args.project, "ml_engineer"):
                     raise SystemExit("An implemented A05 ML Engineer profile is required for ads-ml.")
+                family = final_tasks().get(args.project, {}).get("project_id", args.project)
+                if family != args.project:
+                    from project_flow import FLOWS
+
+                    if not supported_profile(executable, ROOT, family, FLOWS[family].role.value):
+                        raise SystemExit("The trusted Agent Core profile for this C06 project is required.")
                 model = os.environ.get("GIGACHAT_MODEL")
-                if args.project == "ads-analytics":
+                if family == "ads-analytics":
                     model = model or os.environ.get("GIGACHAT_MODEL_ANALYST")
                 if not os.environ.get("GIGACHAT_CREDENTIALS") or not model:
                     raise SystemExit("Local provider credentials and model configuration required.")

@@ -15,8 +15,9 @@ from benchmark.safe_io import read_bytes, read_json, snapshot
 from contracts.types import ToolCall, ToolResult
 from data_platform.fixture import FIXTURE
 from file_read import MAX_CHUNK, protected_path, read_chunk
+from final_tasks import matches_path
 from ml_driver import MODEL, PUBLIC_PREDICT, PUBLIC_TRAIN, model_digest, public_phase
-from project_flow import ANALYTICS as PROJECT_ID, ANALYZE, ETL, FLOWS, ML, REPORTS, etl_command
+from project_flow import ANALYTICS as PROJECT_ID, ANALYZE, ETL, FLOWS, ML, REPORTS, etl_command, flow_for
 from sandbox import ML_ARGV, DockerSandbox, SandboxError, capture, noop
 from tool_feedback import TOOL_NAMES, ToolRejected, command_result, rejection, sandbox_rejection
 
@@ -139,6 +140,19 @@ def clone_candidate(row, state: Path, run_id, guard=noop):
             or repo.resolve() != repo or evaluation.resolve() != evaluation):
         raise ValueError("untrusted_registration")
     meta = row["materialization"]
+    flow = flow_for(row["project_id"])
+    if flow.final:
+        from final_registry import verify_registration
+
+        verify_registration(row, flow.task_id, state, guard)
+    else:
+        verify_dev_baseline(row, repo, evaluation, guard)
+    baseline_sha = meta["baseline"]["sha256"] if flow.final or flow.project_id == ML else meta["baseline_sha256"]
+    return clone_verified(repo, evaluation, state, run_id, row["base_commit_sha"], baseline_sha, guard)
+
+
+def verify_dev_baseline(row, repo, evaluation, guard):
+    meta = row["materialization"]
     policy = read_json(evaluation, "policy.json")
     flow = FLOWS[row["project_id"]]
     baseline_sha = meta["baseline"]["sha256"] if flow.project_id == ML else meta["baseline_sha256"]
@@ -149,12 +163,15 @@ def clone_candidate(row, state: Path, run_id, guard=noop):
             or git(repo, "rev-parse", "HEAD", guard=guard).decode().strip() != row["base_commit_sha"]
             or snapshot(repo)["sha256"] != baseline_sha):
         raise ValueError("baseline_changed")
+
+
+def clone_verified(repo, evaluation, state, run_id, base_commit_sha, baseline_sha, guard):
     area = state / ("run-" + str(run_id))
     area.mkdir(mode=0o700)
     try:
         checkout, candidate = area / "commit", area / "candidate"
         git(area, "clone", "--no-hardlinks", "--no-checkout", "--", str(repo), "commit", guard=guard)
-        git(checkout, "checkout", "--detach", row["base_commit_sha"], guard=guard)
+        git(checkout, "checkout", "--detach", base_commit_sha, guard=guard)
         shutil.copytree(checkout, candidate, symlinks=True, ignore=shutil.ignore_patterns(".git"))
         if snapshot(candidate)["sha256"] != baseline_sha:
             raise ValueError("checkout_changed")
@@ -188,8 +205,15 @@ def command_plan(argv, cwd, project_id=PROJECT_ID):
     args = argv[1:]
     while args and args[0] in {"-I", "-B"}:
         args = args[1:]
-    command = FLOWS[project_id].command
-    if project_id == ML:
+    flow = flow_for(project_id)
+    command = flow.command
+    if flow.final:
+        from benchmark.final_execution import argv_for, phases
+
+        for public, phase in zip(flow.final["commands"], phases(flow.task_id), strict=True):
+            if args == public[3:]:
+                return tuple(argv_for(flow.final, phase)), phase
+    elif project_id == ML:
         for phase, public in (("train", PUBLIC_TRAIN), ("predict", PUBLIC_PREDICT)):
             if args == public:
                 return ML_ARGV[phase], phase
@@ -210,6 +234,7 @@ class WorkspaceTools:
         self.sandbox = sandbox
         self.guard = guard
         self.project_id = project_id
+        self.flow = flow_for(project_id)
         self.trained_ml = None
 
     def cancelled(self):
@@ -218,7 +243,9 @@ class WorkspaceTools:
 
     def write(self, name, content):
         name = relative(name)
-        if not allowed(name, self.roots) or len(content) > MAX_FILE:
+        protected = self.flow.final["protected_paths"] if self.flow.final else ()
+        if (not allowed(name, self.roots) or any(matches_path(name, root) for root in protected)
+                or len(content) > MAX_FILE):
             raise ValueError("protected_or_oversized_file")
         files = snapshot(self.path)["files"]
         if len(files) >= 128 and name not in files:
@@ -257,11 +284,14 @@ class WorkspaceTools:
     def _call(self, name, args):
         if not isinstance(args, dict):
             raise ToolRejected("invalid_arguments")
+        if self.flow.final and name not in self.flow.final["tools"]:
+            raise ToolRejected("unknown_tool")
         if name == "search_docs" and args.keys() == {"query"}:
             query = args["query"]
             if not isinstance(query, str) or not 1 <= len(query.strip()) <= 512:
                 raise ToolRejected("invalid_arguments")
-            allowed_docs = ("README.md", "schemas/ctr_policy.json" if self.project_id == ML else "schemas/advertising.json")
+            allowed_docs = (("README.md", "task.json") if self.flow.final else
+                            ("README.md", "schemas/ctr_policy.json" if self.project_id == ML else "schemas/advertising.json"))
             words = re.findall(r"\w+", query.lower())
             matches = []
             for doc in allowed_docs:
@@ -297,7 +327,11 @@ class WorkspaceTools:
             if type(timeout) not in {int, float} or not 0 < timeout <= 1200:
                 raise ToolRejected("invalid_arguments")
             argv, case = command_plan(args["argv"], args["cwd"], self.project_id)
-            if self.project_id == ML and case in {"train", "predict"}:
+            if self.flow.final and case is not None:
+                from final_runner import public_phase as final_public_phase
+
+                result = final_public_phase(self, self.flow.final, case, timeout)
+            elif self.project_id == ML and case in {"train", "predict"}:
                 if case == "train":
                     self.trained_ml = None
                 result, revision = public_phase(self.path, self.sandbox, case, self.guard, timeout, self.trained_ml)
@@ -318,10 +352,11 @@ class WorkspaceTools:
                                               guard=self.guard)
                 for path, content in result.files.items():
                     self.write("reports/" + path, content)
+            family = self.flow.final["project_id"] if self.flow.final else self.project_id
             stage = case if case in {"train", "predict"} else "unittest" if case is None else (
-                "pipeline" if self.project_id == ETL else "analyzer"
+                "pipeline" if family == ETL else "analyzer"
             )
-            return command_result(result, project_id=self.project_id, stage=stage)
+            return command_result(result, project_id=family, stage=stage, public_tests=not self.flow.final)
         raise ToolRejected("invalid_arguments" if name in TOOL_NAMES else "unknown_tool")
 
 

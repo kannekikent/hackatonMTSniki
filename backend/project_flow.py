@@ -7,6 +7,7 @@ from benchmark.etl_reference import ARTIFACTS as ETL_ARTIFACTS
 from benchmark.ml_protocol import PROJECT_ID as ML, TASK_ID as ML_TASK, ALLOWED as ML_ROOTS, ARTIFACTS as ML_ARTIFACTS
 from benchmark.grader import TASK_ID as ANALYTICS_TASK
 from contracts.types import Role
+from final_tasks import final_tasks
 from data_platform.materialize import materialize
 from data_platform.materialize_etl import materialize as materialize_etl
 from data_platform.materialize_ml import materialize as materialize_ml
@@ -30,6 +31,7 @@ class ProjectFlow:
     command: list[str]
     materialize: Callable
     verifier: str
+    final: dict | None = None
 
     @property
     def publication_names(self):
@@ -49,3 +51,12 @@ FLOWS = {
 def etl_command(input_path):
     return ("python", "-I", "-B", "src/pipeline.py", "--input-dir", input_path,
             "--output-dir", "/outputs/artifacts", "--report-dir", "/outputs/reports")
+
+
+def flow_for(project_id):
+    if project_id in FLOWS:
+        return FLOWS[project_id]
+    spec = final_tasks()[project_id]
+    family = FLOWS[spec["project_id"]]
+    return ProjectFlow(project_id, project_id, spec["title"], family.role, tuple(spec["allowed_paths"]),
+                       tuple(spec["artifacts"]), spec["commands"][0][3:], None, "C06", spec)

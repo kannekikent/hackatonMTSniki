@@ -119,6 +119,63 @@ class PostgresTests(TestCase):
                 self.assertEqual(self.run_view(job.run_id)["status"], status)
                 self.assertEqual(self.client.post(verify, json=request).status_code, 409)
 
+    def test_final_task_mapping_and_transactional_publication(self):
+        from final_tasks import final_acceptance, final_tasks
+        from project_flow import flow_for
+
+        final_id = "final-etl-005"
+        spec = final_tasks()[final_id]
+        flow = flow_for(final_id)
+        base = "a" * 40
+        def unregister():
+            with self.admin.connect() as db:
+                db.execute("DELETE FROM mts.registered_projects WHERE project_id = %s", (final_id,))
+
+        self.addCleanup(unregister)
+        self.assertNotIn(final_id, {item["project_id"] for item in self.client.get("/api/v1/projects").json()["items"]})
+        # Test fixture only. Real baseline verification remains on the worker entry path.
+        self.db.execute("""
+            INSERT INTO mts.registered_projects
+                (project_id, title, description, base_repo, base_commit_sha, evaluation_dir, allowed_paths,
+                 acceptance, evaluation_task, materialization)
+            VALUES (%s, %s, %s, '/fixture/repo', %s, '/fixture/private', %s, %s, %s, '{}'::jsonb)
+        """, (final_id, spec["title"], spec["description"], base, spec["allowed_paths"],
+              list(final_acceptance(spec)), final_id))
+        reply = self.client.post("/api/v1/tasks", json={"project_id": final_id, "title": "Override",
+                                                        "description": "Untrusted alternate requirements"})
+        self.assertEqual(reply.status_code, 201)
+        task = reply.json()
+        self.assertEqual(task["description"], spec["description"])
+        self.assertEqual(task["project_id"], final_id)
+        self.assertNotIn("/fixture/private", reply.text)
+        job = self.queue.claim(final_id)
+        self.assertEqual((job.task.task_id, job.base_commit_sha), (task["task_id"], base))
+        self.assertTrue(self.queue.advance(job, Status.RUNNING))
+        agent_event(self.queue, job, {"kind": "routed", "data": {"role": "engineer"}},
+                    expected_role=flow.role)
+        self.assertTrue(self.queue.advance(job, Status.VALIDATING))
+        guard = RunGuard(self.queue, job, Event(), 30)
+        receipt = GateReceipt("receipt", "a" * 64, (Check("trusted_verification", True),),
+                              {"execution_verified": 1, "fixture_mode": 0})
+        commit = "b" * 40
+        content = b"synthetic publication bytes"
+        files = [(name, "text/plain", content) for name in sorted(flow.publication_names - {"grader.json"})]
+        proof = {"task_id": task["task_id"], "run_id": str(job.run_id), "final_task_id": final_id,
+                 "base_commit_sha": base, "candidate_sha256": receipt.candidate_sha256, "commit_sha": commit,
+                 "receipt_id": receipt.receipt_id,
+                 "artifact_sha256": {name: sha256(value).hexdigest() for name, _, value in files}}
+        artifacts_url = f"/api/v1/runs/{job.run_id}/artifacts"
+        forged = ("grader.json", "application/json", json.dumps(proof | {"final_task_id": "final-etl-004"}).encode())
+        with self.assertRaisesRegex(ValueError, "publication binding"):
+            publish(self.queue, job, receipt, commit, [*files, forged], guard)
+        self.assertEqual(self.client.get(artifacts_url).json()["items"], [])
+        good = ("grader.json", "application/json", json.dumps(proof).encode())
+        publish(self.queue, job, receipt, commit, [*files, good], guard)
+        self.assertEqual(self.task(task["task_id"])["status"], "ready_for_review")
+        self.assertEqual(self.run_view(job.run_id)["result"]["commit_sha"], commit)
+        self.assertEqual({row["name"] for row in self.client.get(artifacts_url).json()["items"]},
+                         flow.publication_names)
+
     def test_creation_trusted_config_and_stable_list_filters(self):
         one, two, three = [self.create(title) for title in ("One", "Two", "Three")]
         projects = self.client.get("/api/v1/projects").json()["items"]

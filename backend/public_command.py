@@ -76,13 +76,13 @@ def public_assertion(project_id, test_path, test_name, qualified, line):
     return False, None
 
 
-def command_failure(output, *, project_id, stage, exit_code):
+def command_failure(output, *, project_id, stage, exit_code, public_tests=True):
     if not -255 <= exit_code <= 255:
         return {"command_stage": stage, "failure_category": "nonzero_exit"}
     safe = {"exit_code": exit_code, "command_stage": stage, "failure_category": "nonzero_exit"}
     output = output[-16_384:]
     test_path = PUBLIC_TEST_FILES[project_id]
-    test_failure = TEST_FAILURE.search(output) if stage == "unittest" else None
+    test_failure = TEST_FAILURE.search(output) if stage == "unittest" and public_tests else None
     if test_failure:
         end = TEST_FAILURE.search(output, test_failure.end())
         output = output[test_failure.end():end.start() if end else len(output)]

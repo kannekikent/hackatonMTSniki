@@ -6,7 +6,7 @@ from unittest.mock import patch
 from contracts.types import Check, EventKind, GateReceipt, Role, ToolCall, ToolResult
 from agent_core.entrypoint import run_agent
 from agent_core.provider import ModelGateway
-from agent_core.runtime.runner import AgentRuntime
+from agent_core.tests.runtime_support import CoreRuntime as AgentRuntime
 from agent_core.runtime.tools import validate_call
 from agent_core.runtime.budget import AgentError
 from agent_core.tests.runtime_support import Clock, Gate, PLAN, SECRET, Tools, context, response, settings
@@ -207,7 +207,8 @@ class RuntimeTests(unittest.TestCase):
         outcome, _, _, _, sdk = self.execute([
             response(PLAN), response(name="read_file", args={"path": "src/a.py"}), response("done"),
         ], tools=tools, config=settings(max_tool_result_bytes=256))
-        self.assertTrue(outcome.succeeded)
+        self.assertFalse(outcome.succeeded)
+        self.assertEqual(outcome.error, "incomplete_file_content")
         content = sdk.call_args.args[0]["messages"][-1]["content"]
         self.assertLessEqual(len(content.encode()), 256)
         self.assertTrue(json.loads(content)["truncated"])
@@ -221,7 +222,7 @@ class RuntimeTests(unittest.TestCase):
     def test_no_secret_in_events_report_or_tool_feedback(self):
         tools = Tools()
         tools.result = ToolResult(True, SECRET)
-        plan = json.dumps({"role": "analyst", "steps": [SECRET]})
+        plan = json.dumps({"role": "analyst", "supported": True, "reason_category": "within_scope", "steps": [SECRET]})
         outcome, tools, _, events, sdk = self.execute([
             response(plan), response(name="read_file", args={"path": "src/a.py"}), response(SECRET),
         ], tools=tools)
@@ -245,12 +246,13 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(gate.calls, 0)
 
     def test_invalid_plan_and_invalid_port_result(self):
-        for plan in ("claim success", '{"role":"admin","steps":["x"]}',
-                     '{"role":"analyst","steps":[]}'):
+        for plan, code in (("claim success", "routing_invalid_json"),
+                           ('{"role":"admin","supported":true,"reason_category":"within_scope","steps":["x"]}', "routing_invalid_role"),
+                           ('{"role":"analyst","supported":true,"reason_category":"within_scope","steps":[]}', "routing_invalid_steps")):
             with self.subTest(plan=plan):
-                outcome, tools, gate, _, _ = self.execute([response(plan)])
+                outcome, tools, gate, _, _ = self.execute([response(plan), response(plan)])
                 self.assertFalse(outcome.succeeded)
-                self.assertEqual(outcome.error, "invalid_plan")
+                self.assertEqual(outcome.error, code)
                 self.assertEqual(tools.calls, [])
         tools = Tools()
         tools.result = "untrusted result"
@@ -276,7 +278,7 @@ class RuntimeTests(unittest.TestCase):
         events = []
         with patch("agent_core.entrypoint.GatewaySettings.from_env", return_value=settings()), patch(
             "agent_core.entrypoint.ModelGateway", return_value=gateway
-        ), patch.object(gateway, "_sdk_request", side_effect=[response(PLAN), response("report")]), patch.object(
+        ), patch("agent_core.entrypoint.AgentRuntime", AgentRuntime), patch.object(gateway, "_sdk_request", side_effect=[response(PLAN), response("report")]), patch.object(
             gateway, "close"
         ) as close:
             outcome = run_agent(context(), Tools(), events.append, Gate())

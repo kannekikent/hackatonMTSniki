@@ -4,6 +4,8 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 
+from final_tasks import final_acceptance, final_tasks
+
 
 FIXTURE_ID = "b02-smoke"
 PROJECTS_DIRECTORY = Path(__file__).resolve().parents[1] / "data_platform" / "projects"
@@ -45,6 +47,10 @@ def load_projects(directory: Path = PROJECTS_DIRECTORY) -> dict[str, Project]:
             spec.get("description", "Синтетический рекламный проект"),
             tuple(allowed), tuple(checks), base, runnable, spec.get("status") == "runnable",
         )
+    if directory == PROJECTS_DIRECTORY:
+        for task_id, spec in final_tasks().items():
+            projects[task_id] = Project(task_id, spec["title"], spec["description"],
+                                        tuple(spec["allowed_paths"]), final_acceptance(spec), None, False, True)
     if os.environ.get("B02_FIXTURE_MODE") == "1":
         projects[FIXTURE_ID] = Project(
             FIXTURE_ID, "B02 — тестовая очередь", "Учебная фикстура без запуска агента",
