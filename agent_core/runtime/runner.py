@@ -28,11 +28,13 @@ REPORT_PATH = "reports/report.md"
 
 
 class AgentRuntime:
-    def __init__(self, gateway: ModelGateway, *, clock=None, sleeper=None, read_only=False):
+    def __init__(self, gateway: ModelGateway, *, clock=None, sleeper=None, read_only=False,
+                 prefetch_public_research=False):
         self.gateway = gateway
         self.clock = clock
         self.sleeper = sleeper
         self.read_only = read_only
+        self.prefetch_public_research = prefetch_public_research
 
     def _workflow(self, context, reads):
         if (not self.read_only and any("protected public task.json" in item for item in context.task.acceptance)):
@@ -55,6 +57,7 @@ class AgentRuntime:
         implementation_steps = []
         latest_feedback = None
         failed_patches = set()
+        patch_fallback_required = False
         stage, phase = "initialization", "initialization"
         reads = ReadTracker()
         workflow = self._workflow(context, reads)
@@ -140,6 +143,51 @@ class AgentRuntime:
                                                "inputs": workflow.public_inputs},
                     "next": "Read protected task.json completely before planning or editing."})})
             functions = FUNCTIONS
+            if workflow and self.prefetch_public_research and not self.read_only:
+                stage, phase = "public_research", "discovery"
+                for _ in range(128):
+                    next_read = workflow.next_read()
+                    if next_read is None:
+                        break
+                    call = ToolCall("read_file", next_read)
+                    rejection = workflow.before(call)
+                    if rejection is not None:
+                        messages.append({"role": "user", "content":
+                            "Managed public research stopped: " + self._tool_content(rejection)})
+                        break
+                    try:
+                        call = reads.request(call)
+                    except AgentError as error:
+                        if str(error) != "dataset_sample_budget_exceeded":
+                            raise
+                        workflow.sample_budget_exhausted = True
+                        messages.append({"role": "user", "content":
+                            "Dataset sample budget exhausted. No more data is available; use inspected materials."})
+                        break
+                    result = self._tool(call, context, tools, budget, safe_emit)
+                    content = self._tool_content(result)
+                    clipped = bool(json.loads(content).get("truncated"))
+                    reads.observe(call, result, clipped=clipped)
+                    workflow.observe(call, result)
+                    discovery_started = True
+                    if not result.ok or clipped:
+                        messages.append({"role": "user", "content":
+                            "Managed public research stopped at " + call.args["path"] + ": " + content})
+                        break
+                else:
+                    raise AgentError("source_read_limit_exceeded")
+                for path in workflow.required:
+                    if reads.complete(path):
+                        raw = bytes(reads.files[path].raw)
+                        messages.append({"role": "user", "content": json.dumps({
+                            "verified_public_path": path, "sha256": hashlib.sha256(raw).hexdigest(),
+                            "complete_file": True, "content": raw.decode("utf-8")}, ensure_ascii=False)})
+                for path in workflow.samples:
+                    sample = reads.sampled_content.get(path)
+                    if sample is not None:
+                        messages.append({"role": "user", "content": json.dumps({
+                            "verified_public_sample_path": path, "complete_file": False,
+                            "sample": sample}, ensure_ascii=False)})
             if self.read_only:
                 # No production editing instructions or automatic report write in this mode.
                 messages[0]["content"] = (
@@ -169,7 +217,8 @@ class AgentRuntime:
                     if not self.read_only:
                         messages[0]["content"] = (
                             "Execute the accepted plan within task constraints and trusted tool boundaries.\n"
-                            + profile.instructions + "\nRuntime prerequisites: " + json.dumps(workflow.feedback()))
+                            + (FINAL_INSTRUCTIONS if isinstance(workflow, FinalWorkflow) else profile.instructions)
+                            + "\nRuntime prerequisites: " + json.dumps(workflow.feedback()))
                     else:
                         messages[0]["content"] = read_only_instructions + "\nRuntime prerequisites: " + json.dumps(workflow.feedback())
                     if workflow.needs_plan():
@@ -180,6 +229,15 @@ class AgentRuntime:
                             'Research is complete. Call submit_implementation_plan with steps: a concrete implementation '
                             'plan based on the files and data samples you actually inspected. Do not write code or call project tools yet.'})
                         plan_functions = [*functions, PLAN_SCHEMA]
+                        if self.prefetch_public_research:
+                            try:
+                                messages, summary = compact(messages, plan_functions, workflow, context.task,
+                                    implementation_steps, phase, latest_feedback, budget,
+                                    self.gateway.settings.max_context_bytes)
+                            except ValueError:
+                                raise AgentError("context_limit_exceeded") from None
+                            if summary:
+                                safe_emit(Event(EventKind.STATUS, "Trusted context compacted", summary))
                         try:
                             revised = self._complete(messages, plan_functions, role, budget, safe_emit, tools,
                                                      function_name=PLAN_FUNCTION)
@@ -290,6 +348,8 @@ class AgentRuntime:
                     active_functions = [f for f in functions if f["name"] in ("read_file", "list_files", "search_docs")]
                 elif execution:
                     active_functions = [f for f in functions if f["name"] != "run_command"]
+                    if patch_fallback_required:
+                        active_functions = [f for f in active_functions if f["name"] != "replace_source"]
                 guided_read = workflow.next_read() if workflow and not workflow.planned and discovery_started else None
                 if guided_read:
                     messages[:] = [m for m in messages if not (m.get("role") == "user" and m.get("content", "").startswith("Next mandatory research page,"))]
@@ -324,6 +384,8 @@ class AgentRuntime:
                     result = None
                     dispatched = False
                     if execution and call.name == "replace_source":
+                        if patch_fallback_required:
+                            raise AgentError("repeated_failed_patch")
                         args = call.args
                         if (not isinstance(args, dict) or not {"path", "old", "new"} <= set(args)
                                 or not set(args) <= {"path", "old", "new", "source_sha256"}
@@ -353,6 +415,7 @@ class AgentRuntime:
                                 "current_source": current.decode("utf-8") if current is not None else None,
                                 "fallback": "Use guarded write_file with the complete current Python source."}
                             if correct("patch_context_mismatch", messages, active_functions, call.name):
+                                patch_fallback_required = True
                                 latest_feedback = patch_feedback
                                 messages.append({"role": "user", "content": json.dumps(patch_feedback)})
                                 continue
@@ -403,7 +466,7 @@ class AgentRuntime:
                         try:
                             call = reads.request(call)
                         except AgentError as error:
-                            if str(error) != "dataset_sample_budget_exceeded" or not isinstance(workflow, FinalWorkflow):
+                            if str(error) != "dataset_sample_budget_exceeded" or workflow is None:
                                 raise
                             workflow.sample_budget_exhausted = True
                             result = ToolResult(False, "dataset_sample_budget_exceeded: no more public dataset bytes are available; use already inspected materials.",
@@ -433,6 +496,7 @@ class AgentRuntime:
                         workflow.observe(call, result)
                         if execution and call.name == "write_file" and call.args.get("path") in workflow.source_paths:
                             if result.ok:
+                                patch_fallback_required = False
                                 execution.repair_required = False
                                 execution.last_changed_path = call.args["path"]
                             else:

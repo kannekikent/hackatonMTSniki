@@ -245,4 +245,6 @@ class ManagedExecutionTests(unittest.TestCase):
                 self.assertTrue(outcome.succeeded)
                 self.assertTrue(any(reason in json.dumps(c.args[0]) for c in sdk.call_args_list))
                 self.assertTrue(any('match_count' in json.dumps(c.args[0]) for c in sdk.call_args_list))
+                self.assertNotIn('replace_source',
+                                 [f['name'] for f in sdk.call_args_list[-1].args[0]['functions']])
                 self.assertEqual(sum(c.name == 'write_file' and c.args['path'] == 'src/analyze.py' for c in tools.calls), 1)

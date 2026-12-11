@@ -60,12 +60,14 @@ class AnalystWorkflow:
         self.revision = 0
         self.failures = {}
         self.blocked_finals = 0
+        self.sample_budget_exhausted = False
 
     def missing_reads(self):
         return [path for path in self.required if not self.reads.complete(path)]
 
     def discovered(self):
-        return not self.missing_reads() and all(p in self.reads.sampled for p in self.samples)
+        return (not self.missing_reads() and
+                (self.sample_budget_exhausted or all(p in self.reads.sampled for p in self.samples)))
 
     def needs_plan(self):
         return self.discovered() and not self.planned
@@ -76,6 +78,8 @@ class AnalystWorkflow:
             entry = self.reads.files.get(path)
             return {"path": path, "offset": entry.next_offset if entry else 0, "limit": 7000}
         for path in self.samples:
+            if self.sample_budget_exhausted:
+                break
             if path not in self.reads.sampled:
                 return {"path": path, "offset": 0, "limit": 1024}
         return None
@@ -83,13 +87,15 @@ class AnalystWorkflow:
     def feedback(self):
         return {"missing_full_reads": self.missing_reads(),
                 "next_read": self.next_read(),
-                "input_structure_sample_required": any(p not in self.reads.sampled for p in self.samples),
+                "input_structure_sample_required": not self.sample_budget_exhausted and any(p not in self.reads.sampled for p in self.samples),
                 "input_prefix_min_bytes": 512, "input_sample_budget_bytes": 8192,
                 "implementation_plan_required": not self.planned,
                 "source_edit_required": not self.changed,
                 "successful_commands_required": sorted({kind for kind, _ in self.commands} - self.executed),
                 "artifact_reads_required": sorted(set(self.artifacts_required) - self.artifacts),
-                "cwd": ".", "note": "Read pages using next_offset. Dataset reads are bounded samples, not full input."}
+                "cwd": ".", "note": ("No more dataset bytes are available; use already inspected samples."
+                                     if self.sample_budget_exhausted else
+                                     "Read pages using next_offset. Dataset reads are bounded samples, not full input.")}
 
     def _key(self, call):
         args = {k: v for k, v in call.args.items() if k != "timeout_s"}
