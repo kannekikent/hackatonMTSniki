@@ -4,7 +4,9 @@ import csv
 from benchmark.ml_protocol import (ALLOWED, ARTIFACTS, CASE_ORDER, TASK_ID, PROJECT_ID, TRAIN_ARTIFACTS,
                                     PREDICT_ARTIFACTS, inputs, policy)
 from benchmark.ml_execution import runtime_files, projection_hash
-from benchmark.ml_reference import equal, verify
+from benchmark.ml_reference import equal
+from benchmark.ml_feedback import (ARTIFACT_CATEGORIES, MLDiagnosticError,
+                                   verify_with_feedback as verify)
 from benchmark.etl_protocol import output_files
 from benchmark.reference import validate_report
 from benchmark.safe_io import (MAX_DATA, MAX_METRICS, MAX_REPORT, decode_json, read_bytes, read_json,
@@ -15,13 +17,19 @@ from data_platform.ml_cases import cases
 
 
 def artifact(root,name):
-    return read_bytes(root,name,MAX_METRICS if name.endswith('.json') else MAX_REPORT if name.endswith('.md') else MAX_DATA)
+    try:
+        return read_bytes(root,name,MAX_METRICS if name.endswith('.json') else MAX_REPORT if name.endswith('.md') else MAX_DATA)
+    except (ValueError, OSError):
+        category = ARTIFACT_CATEGORIES.get(name)
+        if category is not None:
+            raise MLDiagnosticError(category) from None
+        raise
 
 
 def grade_ml(task_id,candidate_dir,evaluation_dir):
-    checks=[]; metrics=dict(execution_verified=0,fixture_mode=0)
+    checks=[]; metrics=dict(execution_verified=0,fixture_mode=0); execution_scope=False
     def check(name,passed,detail=''):
-        checks.append(dict(name=name,passed=bool(passed),detail=detail))
+        checks.append(dict(name=name,passed=bool(passed),detail=('ml_invalid_execution_evidence' if execution_scope and not passed else detail)))
         if not passed: raise ValueError('check failed')
     stage='ml_storage'
     try:
@@ -58,7 +66,7 @@ def grade_ml(task_id,candidate_dir,evaluation_dir):
         for name,value in measured.items():
             if value is not None: metrics['test_'+name]=value
         if constant['log_loss'] is not None: metrics['constant_test_log_loss']=constant['log_loss']
-        stage='ml_execution'
+        stage='ml_execution'; execution_scope=True
         receipt=read_json(evaluation,'execution.json')
         check('ml_execution_binding',receipt['version']=='c05-execution-v1' and receipt['task_id']==TASK_ID
               and receipt['project_id']==PROJECT_ID and receipt['policy_sha256']==policy_hash
@@ -84,20 +92,23 @@ def grade_ml(task_id,candidate_dir,evaluation_dir):
             for phase in ('train','predict'):
                 expected=runtime_files(candidate,files,phase,model if phase=='predict' else None)
                 check(key+'_'+phase+'_isolation',entry['phases'][phase]['runtime_sha256']==projection_hash(expected))
-            stage='ml_'+key+'_reference'
+            stage='ml_'+key+'_reference'; execution_scope=False
             verify(files,combined,case['quality_gate'])
             validate_report(combined['reports/report.md'],entrypoint='train.py')
             if b'predict.py' not in combined['reports/report.md']: raise ValueError('missing predict command')
             check(key+'_reference',True)
-            outputs[key]=combined
+            outputs[key]=combined; execution_scope=True
         check('ml_primary_matches_executed_outputs',primary_artifacts==outputs['primary'])
         check('ml_reproducibility',outputs['primary']==outputs['repeat'])
         check('ml_heldout_does_not_change_model',all(outputs[key]['artifacts/model.json']==outputs['primary']['artifacts/model.json']
                                                     for key in ('validation_shift','inference_shift')))
         check('ml_snapshot_unchanged',snapshot(candidate)['sha256']==current['sha256'])
         metrics['execution_verified']=int(not fixture)
+    except MLDiagnosticError as error:
+        if not checks or checks[-1]['passed']:
+            checks.append(dict(name=error.category,passed=False,detail=error.category))
     except (ValueError,OSError,KeyError,TypeError,OverflowError,RecursionError,UnicodeError,csv.Error):
         if not checks or checks[-1]['passed']:
-            checks.append(dict(name=stage,passed=False,detail='Invalid ML artifact, process or trusted execution evidence'))
+            checks.append(dict(name=stage,passed=False,detail='ml_invalid_execution_evidence' if execution_scope else 'Invalid ML artifact, process or trusted execution evidence'))
     result=dict(passed=bool(checks) and all(c['passed'] for c in checks),checks=checks,metrics=metrics)
     validate_grade_result(result); return result
