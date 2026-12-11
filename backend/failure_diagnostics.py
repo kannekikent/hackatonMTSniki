@@ -16,7 +16,7 @@ from benchmark.safe_io import MAX_DATA, read_bytes
 from file_read import MAX_CHUNK
 from gate import PUBLIC_HINTS
 from ml_driver import PUBLIC_PREDICT, PUBLIC_TRAIN
-from project_flow import ANALYTICS, FLOWS
+from project_flow import ANALYTICS, flow_for
 from public_command import SOURCE_PATHS
 from tool_feedback import HINTS, TOOL_NAMES, command_diagnostic
 from workspace import MAX_FILE, PUBLIC_TESTS, REPORTS, allowed, command_plan
@@ -84,7 +84,7 @@ def safe_arguments(name, args, flow):
         ".", "README.md", "data", "data/raw", "src", "tests", "artifacts", "reports",
         flow.command[0], *flow.artifacts,
     }
-    if isinstance(path, str) and (path in allowed_paths or path in SOURCE_PATHS[flow.project_id]):
+    if isinstance(path, str) and (path in allowed_paths or path in SOURCE_PATHS[flow.final["project_id"] if flow.final else flow.project_id]):
         safe["path"] = path
     if name == "read_file":
         for field in ("offset", "limit"):
@@ -107,9 +107,12 @@ def safe_arguments(name, args, flow):
             pass
         else:
             commands = {"tool": flow.command, "train": PUBLIC_TRAIN, "predict": PUBLIC_PREDICT}
-            safe["argv"] = ["python", "-B", *PUBLIC_TESTS] if case is None else [
-                "python", "-I", "-B", *commands[case],
-            ]
+            if case is None:
+                safe["argv"] = ["python", "-B", *PUBLIC_TESTS]
+            elif flow.final:
+                safe["argv"] = flow.final["commands"][int(case == "predict")]
+            else:
+                safe["argv"] = ["python", "-I", "-B", *commands[case]]
     return safe
 
 
@@ -180,7 +183,7 @@ def encode(payload):
 
 class FailureDiagnostics:
     def __init__(self, project_id=ANALYTICS):
-        self.flow = FLOWS[project_id]
+        self.flow = flow_for(project_id)
         self.tools = []
         self.omitted_tools = 0
         self.failed_checks = set()

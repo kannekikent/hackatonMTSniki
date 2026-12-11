@@ -64,17 +64,20 @@ READ_ETL_OUTPUTS = """
 import base64, json, os, stat, sys
 from contextlib import ExitStack
 
-limits = json.loads(sys.argv[1])
+limits = json.loads(sys.argv[-1])
+optional_dirs = {'artifacts', 'reports'} if sys.argv[1:-1] == ['c06'] else set()
 directories = {name.split('/')[0] for name in limits if '/' in name}
 root_files = {name for name in limits if '/' not in name}
 result = {}
 with ExitStack() as stack:
     root = os.open('/outputs', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     stack.callback(os.close, root)
-    if set(os.listdir(root)) != directories | root_files:
+    entries = set(os.listdir(root))
+    required = directories | root_files
+    if not required <= entries or not entries <= required | optional_dirs:
         raise ValueError('unexpected output directory')
     parents = {'': root}
-    for folder in directories:
+    for folder in entries - root_files:
         parent = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
         stack.callback(os.close, parent)
         parents[folder + '/'] = parent
@@ -230,7 +233,8 @@ class DockerSandbox:
             if state != ["exited", str(code)]:
                 raise SandboxError("unverified_container_exit")
             if audit is not None:
-                audit.update(container_id=container.decode().strip(), image=IMAGE, exit_code=code,
+                image_id = self.checked("inspect", "--format", "{{.Image}}", name, guard=guard).decode().strip()
+                audit.update(container_id=container.decode().strip(), image=IMAGE, image_id=image_id, exit_code=code,
                              elapsed_s=round(time.monotonic() - started, 3), timeout_s=deadline,
                              cpu=1, memory_mib=512, pids_limit=64)
             return code, out.decode("utf-8", errors="replace")

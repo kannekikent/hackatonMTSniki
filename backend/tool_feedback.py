@@ -60,11 +60,12 @@ def sandbox_rejection(error):
     return rejection(code)
 
 
-def command_result(execution, *, project_id, stage):
+def command_result(execution, *, project_id, stage, public_tests=True):
     if execution.exit_code == 0:
         return ToolResult(True, "Command completed.", {"exit_code": 0})
 
-    fields = command_failure(execution.output, project_id=project_id, stage=stage, exit_code=execution.exit_code)
+    fields = command_failure(execution.output, project_id=project_id, stage=stage, exit_code=execution.exit_code,
+                             public_tests=public_tests)
     return ToolResult(False, COMMAND_HINTS[fields["failure_category"]], {"error": "command_failed", **fields})
 
 
