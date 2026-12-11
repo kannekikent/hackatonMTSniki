@@ -57,7 +57,7 @@ class AnalystTests(unittest.TestCase):
             with self.subTest(project=project):
                 plan=json.dumps({"role":role,"supported":True,"reason_category":"within_scope","steps":["Inspect project"]})
                 outcome,tools,gate,events,_=self.run_case(project,[response(plan)])
-                self.assertEqual(outcome.error,"role_not_implemented")
+                self.assertEqual(outcome.error,"provider_error" if project == "ads-etl" else "role_not_implemented")
                 self.assertEqual(outcome.role,Role(role))
                 self.assertFalse(outcome.succeeded)
                 self.assertEqual(tools.calls,[])
@@ -83,7 +83,7 @@ class AnalystTests(unittest.TestCase):
             "role":"engineer","steps":["Repair CTR ingestion pipeline"],"supported":True,"reason_category":"within_scope"}))],
             description="Repair ingestion pipeline that transports CTR fields")
         self.assertEqual(outcome.role,Role.ENGINEER)
-        self.assertEqual(outcome.error,"role_not_implemented")
+        self.assertEqual(outcome.error,"provider_error")
         self.assertEqual(tools.calls,[])
 
     def test_feedback_excludes_hidden_detail_names_and_values(self):
