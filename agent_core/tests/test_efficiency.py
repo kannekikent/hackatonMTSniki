@@ -118,6 +118,10 @@ class EfficiencyTests(unittest.TestCase):
         self.assertLess(new[2], old[2])
         self.assertEqual([c.args["argv"] for c in old[4] if c.name == "run_command"],
                          [c.args["argv"] for c in new[4] if c.name == "run_command"])
+        self.assertEqual([(c.args["path"], c.args["content"]) for c in old[4]
+                          if c.name == "write_file" and c.args["path"].startswith("src/")],
+                         [(c.args["path"], c.args["content"]) for c in new[4]
+                          if c.name == "write_file" and c.args["path"].startswith("src/")])
         return old[1:3], new[1:3]
 
     def test_three_dev_profiles(self):
