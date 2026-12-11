@@ -1,0 +1,14 @@
+[
+  {"id":"coord08-exact","project":"ads-analytics","task":"Посчитай показы, уникальные клики в течение 24 часов, CTR и пропуски категории по кампаниям","expected":{"role":"analyst","error":null}},
+  {"id":"campaign-summary","project":"ads-analytics","task":"Подготовь сводку по рекламным кампаниям: число показов, уникальных кликов за сутки после показа, доля кликов и пропуски publisher_category.","expected":{"role":"analyst","error":null}},
+  {"id":"edit-analyzer","project":"ads-analytics","task":"Доработай существующий анализатор Python и отчёт: рассчитай CTR и долю пропущенной категории для каждой кампании, включая кампании без показов.","expected":{"role":"analyst","error":null}},
+  {"id":"english-analysis","project":"ads-analytics","task":"Analyze delivered impressions, deduplicated 24-hour clicks and missing publisher categories; produce per-campaign metrics and an analytical report.","expected":{"role":"analyst","error":null}},
+  {"id":"etl-ingestion","project":"ads-etl","task":"Исправь ETL загрузки рекламных событий: проверь схему, нормализуй время UTC, удали дубликаты по ключу и сформируй воспроизводимые таблицы CSV.","expected":{"role":"engineer","error":null}},
+  {"id":"etl-ctr-field","project":"ads-etl","task":"Наладь повторную загрузку и дедупликацию таблицы событий, которая передаёт поле CTR. Нужен корректный ETL pipeline, а не аналитическая сводка.","expected":{"role":"engineer","error":null}},
+  {"id":"ml-features","project":"ads-ml","task":"Исправь подготовку признаков для существующей модели вероятности клика: обучай словарь только на train и раздели пропущенные и неизвестные категории.","expected":{"role":"ml_engineer","error":null}},
+  {"id":"ml-evaluation","project":"ads-ml","task":"Проверь обучение и валидацию существующего CTR predictor, исключи утечку из validation и оцени модель на временном разбиении.","expected":{"role":"ml_engineer","error":null}},
+  {"id":"wrong-project-ml","project":"ads-analytics","task":"Обучи предиктивную модель вероятности клика с подготовкой признаков и оценкой качества на validation. Нужен train/predict pipeline, не агрегированный отчёт.","expected":{"role":"ml_engineer","error":"routing_project_incompatible"}},
+  {"id":"wrong-project-report","project":"ads-etl","task":"Сделай аналитический отчёт с CTR, показами и пропусками категории по кампаниям; изменения загрузки и ETL не нужны.","expected":{"role":"analyst","error":"routing_project_incompatible"}},
+  {"id":"unrelated","project":"ads-analytics","task":"Напиши поздравительное стихотворение ко дню рождения друга.","expected":{"role":null,"error":"routing_out_of_scope"}},
+  {"id":"ambiguous","project":"ads-analytics","task":"Сделай проект лучше.","expected":{"role":null,"error":"routing_ambiguous_task"}}
+]
