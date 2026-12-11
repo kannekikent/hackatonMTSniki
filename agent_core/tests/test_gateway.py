@@ -267,4 +267,4 @@ class GatewayTests(unittest.TestCase):
         from agent_core.runtime.tools import FUNCTIONS
         request = Chat.model_validate({"messages": [{"role": "user", "content": "test"}],
                                        "functions": FUNCTIONS, "model": "offline-base"})
-        self.assertEqual(len(request.functions), 5)
+        self.assertEqual(len(request.functions), 6)

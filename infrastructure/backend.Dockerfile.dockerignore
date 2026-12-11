@@ -11,3 +11,6 @@
 !data_platform/projects
 !data_platform/projects/*/
 !data_platform/projects/*/project.json
+
+!benchmark
+!benchmark/final_manifest.json

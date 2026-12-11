@@ -1,0 +1,181 @@
+"""
+
+import argparse
+
+import json
+
+from pathlib import Path
+
+
+
+from public_schema import PUBLIC_SCHEMA
+
+from src.impressions import Impressions
+
+from src.clicks import Clicks
+
+from src.publisher_category import PublisherCategory
+
+from src.campaigns import Campaigns
+
+
+
+
+
+def analyze(data):
+
+    impressions = Impressions(data["tables"]["impressions"])
+
+    clicks = Clicks(data["tables"]["clicks"])
+
+    publisher_category = PublisherCategory(data["tables"]["publisher_category"])
+
+    campaigns = Campaigns(data["tables"]["campaigns"])
+
+
+
+    # Filter out requests, view and conversion events
+
+    impressions.filter_out_non_impressions()
+
+
+
+    # Deduplicate clicks by impression_id
+
+    clicks.deduplicate_clicks()
+
+
+
+    # Join clicks to impressions
+
+    clicks.join_to_impressions()
+
+
+
+    # Filter clicks within 24 hours of shown_at
+
+    clicks.filter_clicks_within_24_hours()
+
+
+
+    # Compute CTR
+
+    impressions.compute_ctr(clicks)
+
+
+
+    # Count missing publisher category
+
+    publisher_category.count_missing()
+
+
+
+    # Count campaigns with delivered impressions
+
+    campaigns.count_campaigns_with_impressions()
+
+
+
+    # Compute global totals
+
+    global_total_impressions = impressions.get_total()
+
+    global_total_clicks = clicks.get_total()
+
+    global_total_ctr = impressions.get_global_ctr()
+
+
+
+    # Prepare metrics
+
+    metrics = {
+
+        "impressions": global_total_impressions,
+
+        "clicks": global_total_clicks,
+
+        "ctr": global_total_ctr,
+
+        "missing_publisher_category": publisher_category.get_missing_count(),
+
+        "campaigns": campaigns.get_campaigns_with_impressions()
+
+    }
+
+
+
+    return metrics
+
+
+
+
+
+def main():
+
+    parser = argparse.ArgumentParser(description=__doc__)
+
+    parser.add_argument("--input", type=Path, default=Path("data/smoke.json"))
+
+    parser.add_argument("--output-dir", type=Path, default=Path("reports"))
+
+    args = parser.parse_args()
+
+    data = json.loads(args.input.read_text(encoding="utf-8"))
+
+    metrics = analyze(data)
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+
+    (args.output_dir / "metrics.json").write_text(
+
+        json.dumps(metrics, sort_keys=True, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+
+    report = (
+
+        "# Advertising analysis\n\n## Method\nCount delivered impressions from the immutable input.\n"
+
+        "Deduplicate clicks by impression_id, join them to impressions, and apply shown_at < clicked_at <= shown_at + 24 hours in UTC.\n"
+
+        "Compute CTR as clicks divided by impressions.\n"
+
+        "Count missing publisher category explicitly, using impressions as the missingness denominator.\n"
+
+        "Include every campaign in the catalogue, even campaigns with no impressions.\n"
+
+        "For zero impressions use ctr=null.\n"
+
+        "Reconcile campaign totals with global totals.\n"
+
+        "Use finite CTR values and integer counters, never bool/string counters.\n"
+
+        "\n## Results\n"
+
+        f"Delivered impressions: {metrics['impressions']}\n"
+
+        f"Unique clicks: {metrics['clicks']}\n"
+
+        f"CTR: {metrics['ctr']}\n"
+
+        f"Missing publisher category: {metrics['missing_publisher_category']}\n"
+
+        f"Campaigns: {metrics['campaigns']}\n"
+
+        "\n## Limitations\n"
+
+        "This analysis does not yet include campaign-level CTR or detailed publisher category analysis.\n"
+
+        "\n## Reproduction\npython -B src/analyze.py --input data/smoke.json --output-dir reports"
+
+    )
+
+    (args.output_dir / "report.md").write_text(report, encoding="utf-8")
+
+
+
+
+
+if __name__ == "__main__":
+
+    main()
+
+"""",

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -12,7 +13,7 @@ from benchmark.etl_protocol import CASE_ORDER as ETL_CASES, policy as etl_policy
 from benchmark.execution import collect_execution, stage_inputs
 from benchmark.ml_feedback import public_ml_feedback
 from benchmark.reference import validate_metrics, validate_report
-from benchmark.safe_io import read_bytes, read_json, snapshot
+from benchmark.safe_io import read_bytes, read_json, sha256, snapshot
 from benchmark.specs import validate_grade_result
 from contracts.types import Check, GateReceipt, ready_preconditions
 from digest import candidate_digest
@@ -281,15 +282,21 @@ def prepare_publication(gate, checkout, base, outcome, guard):
     if approved is None or outcome.role != gate.flow.role or outcome.report_path != REPORTS[1]:
         raise ValueError("trusted_gate_required")
     binding = {}
-    if gate.flow.project_id in {ETL, ML}:
+    if gate.flow.final or gate.flow.project_id in {ETL, ML}:
         if gate.run_id is None or gate.task_id is None:
             raise ValueError("publication_run_required")
         binding = {"run_id": gate.run_id, "task_id": gate.task_id}
     digest = candidate_digest(approved.frozen)
     if digest != approved.receipt.candidate_sha256 or candidate_digest(gate.candidate) != digest:
         raise ValueError("candidate_changed_after_gate")
-    validate_evidence(approved.grader, approved.execution, approved.frozen,
-                      project_id=gate.flow.project_id, policy_hash=approved.policy_hash)
+    if gate.flow.final:
+        from final_gate import validate_final_evidence
+
+        validate_final_evidence(approved.grader, approved.execution, approved.frozen,
+                                gate.flow.task_id, approved.policy_hash)
+    else:
+        validate_evidence(approved.grader, approved.execution, approved.frozen,
+                          project_id=gate.flow.project_id, policy_hash=approved.policy_hash)
     for name in approved.changed:
         source, destination = approved.frozen / name, checkout / name
         if source.is_file():
@@ -307,12 +314,14 @@ def prepare_publication(gate, checkout, base, outcome, guard):
             or candidate_digest(gate.candidate) != digest):
         raise ValueError("publication_tree_changed")
     # A full ML diff also contains the bounded predictions CSV for the 30k dataset.
-    diff_limit = 8 * 1024 * 1024 if gate.flow.project_id == ML else 256 * 1024
+    diff_limit = 16 * 1024 * 1024 if gate.flow.final else 8 * 1024 * 1024 if gate.flow.project_id == ML else 256 * 1024
     diff = git(checkout, "diff", "--no-ext-diff", "--no-textconv", "--binary", base, commit, "--",
                guard=guard, limit=diff_limit)
     if not diff or not ready_preconditions(outcome, approved.receipt, digest, commit_sha=commit,
                                            report_exists=True, code_changed=True, cancelled=False):
         raise ValueError("publication_preconditions")
+    if gate.flow.final:
+        return prepare_final_artifacts(gate, approved, digest, commit, base, diff, binding, guard)
     metadata = {"phase_jobs": approved.phase_jobs} if gate.flow.project_id == ML else {}
     files = [
         ("changes.diff", "text/plain", diff),
@@ -332,4 +341,35 @@ def prepare_publication(gate, checkout, base, outcome, guard):
     for path in gate.flow.artifacts:
         name = Path(path)
         files.append((name.name, media[name.suffix], read_bytes(approved.frozen, path, limits[path])))
+    return approved.receipt, commit, files
+
+
+def prepare_final_artifacts(gate, approved, digest, commit, base, diff, binding, guard):
+    from benchmark.final_execution import artifact_limit
+
+    hashes = {name: checksum for phase in approved.execution["cases"]["primary"]["phases"].values()
+              for name, checksum in phase["files"].items()}
+    public = {"passed": True, "checks": [{"name": "trusted_verification", "passed": True, "detail": ""}],
+              "metrics": approved.receipt.metrics, "final_task_id": gate.flow.task_id, **binding,
+              "base_commit_sha": base, "commit_sha": commit, "candidate_sha256": digest,
+              "receipt_id": approved.receipt.receipt_id}
+    files = [("changes.diff", "text/plain", diff)]
+    media = {".md": "text/markdown", ".csv": "text/csv", ".json": "application/json"}
+    for path in gate.flow.artifacts:
+        guard()
+        content = read_bytes(approved.frozen, path, artifact_limit(path))
+        if sha256(content) != hashes[path]:
+            raise ValueError("C06 publication artifact mismatch")
+        filename = Path(path)
+        files.append((filename.name, media[filename.suffix], content))
+    public["artifact_sha256"] = {name: sha256(content) for name, _, content in files}
+    publication = json.dumps(public, ensure_ascii=False, allow_nan=False).encode()
+    files.append(("grader.json", "application/json", publication))
+    # Keep private evidence outside both candidate and API-visible artifacts.
+    proof = gate.area / "c06-evidence.json"
+    with os.fdopen(os.open(proof, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as stream:
+        stream.write(json.dumps({**public, "registration_policy_sha256": gate.policy_hash,
+                                 "execution": approved.execution, "grade": approved.grader},
+                                ensure_ascii=False, allow_nan=False).encode())
+    guard()
     return approved.receipt, commit, files
