@@ -35,7 +35,7 @@ class ExecutionController:
             if path not in w.artifacts:
                 item = w.reads.files.get(path)
                 return ToolCall("read_file", {"path": path, "offset": item.next_offset if item and not item.complete else 0,
-                                             "limit": 7000})
+                                             "limit": 1024 if w.reads.dataset(path) else 7000})
         return None
 
     def failure(self, call, result):

@@ -6,6 +6,7 @@ from contracts.types import Role
 from agent_core.runtime.budget import AgentError
 from .analyst import INSTRUCTIONS
 from .engineer.profile import INSTRUCTIONS as ENGINEER_INSTRUCTIONS
+from .ml_engineer.profile import INSTRUCTIONS as ML_INSTRUCTIONS
 
 
 @dataclass(frozen=True)
@@ -23,7 +24,7 @@ PROFILES = {
     "ads-etl": ProjectProfile(Role.ENGINEER,
         "Develop and repair ingestion, validation, deduplication and data transformation pipelines.", True, ENGINEER_INSTRUCTIONS),
     "ads-ml": ProjectProfile(Role.ML_ENGINEER,
-        "Train and evaluate predictive models, features and temporally separated validation.", False),
+        "Train and evaluate predictive models, features and temporally separated validation.", True, ML_INSTRUCTIONS),
 }
 
 REASON_CATEGORIES = ("within_scope", "project_mismatch", "out_of_scope", "ambiguous")
