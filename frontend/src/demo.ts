@@ -1,4 +1,4 @@
-import type { RunEvent, TaskStatus } from "./api";
+import type { Run, RunEvent, TaskStatus } from "./api";
 
 export const statusLabels: Record<TaskStatus, string> = {
   queued: "В очереди",
@@ -28,9 +28,19 @@ const eventLabels = new Map([
   ["tool_finished", "Вызов инструмента завершён"],
   ["model_usage", "Выполнен запрос к модели"],
   ["gate", "Событие независимой проверки"],
-  ["repair", "Начато исправление"],
+  ["repair", "Запрошено исправление"],
   ["error", "Выполнение прервано"],
   ["artifact", "Опубликован артефакт"],
+]);
+
+const toolNames = new Set(["search_docs", "list_files", "read_file", "write_file", "run_command"]);
+
+const routingReasons = new Map([
+  ["within_scope", "Задача соответствует специализации"],
+  ["project_mismatch", "Специализация не соответствует выбранному проекту"],
+  ["out_of_scope", "Задача вне поддерживаемой области"],
+  ["ambiguous", "Для выбора специализации нужно уточнить задание"],
+  ["invalid", "Не удалось классифицировать задачу"],
 ]);
 
 const errorLabels = new Map([
@@ -49,12 +59,46 @@ export function isFinalProject(projectId: string): boolean {
   return projectId.startsWith("final-");
 }
 
-export function eventLabel(event: RunEvent): string {
-  const status = event.data.status;
-  if (event.kind === "status" && typeof status === "string" && Object.hasOwn(statusLabels, status)) {
-    return statusLabels[status as TaskStatus];
+function routingData(event: RunEvent): Record<string, unknown> | null {
+  const data = event.data.routing;
+  return event.kind === "status" && typeof data === "object" && data !== null && !Array.isArray(data)
+    ? data as Record<string, unknown> : null;
+}
+
+export function assignmentReason(events: RunEvent[], role: Run["role"]): string | undefined {
+  if (!role) return;
+  const decision = events.map(routingData).filter(data => data !== null).at(-1);
+  if (decision?.selected_role === role && decision.supported === true && decision.refusal_category == null
+      && decision.reason_category === "within_scope") {
+    return routingReasons.get("within_scope");
   }
-  return eventLabels.get(event.kind) ?? "Обновление запуска";
+}
+
+export function eventLabel(event: RunEvent): string {
+  const fallback = eventLabels.get(event.kind) ?? "Обновление запуска";
+  if (event.kind === "status") {
+    const status = event.data.status;
+    if (status === "validating") return "Начата независимая проверка";
+    if (typeof status === "string" && Object.hasOwn(statusLabels, status)) {
+      return statusLabels[status as TaskStatus];
+    }
+    const routing = routingData(event);
+    const reason = routing?.reason_category;
+    if (reason === "within_scope" && (routing?.supported !== true || routing.refusal_category != null)) {
+      return "Классификация не подтвердила специализацию";
+    }
+    const label = typeof reason === "string" ? routingReasons.get(reason) : undefined;
+    if (label) return "Классификация · " + label;
+  }
+  if (event.kind === "tool_started" || event.kind === "tool_finished") {
+    const name = event.data.name;
+    const label = event.kind === "tool_finished" && event.data.ok === false ? "Вызов инструмента завершился ошибкой" : fallback;
+    return typeof name === "string" && toolNames.has(name) ? label + " · " + name : label;
+  }
+  if (event.kind === "gate" && typeof event.data.passed === "boolean") {
+    return event.data.passed ? "Независимая проверка пройдена" : "Независимая проверка не пройдена";
+  }
+  return fallback;
 }
 
 export function runError(code: string | null | undefined): string {
