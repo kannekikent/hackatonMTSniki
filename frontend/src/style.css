@@ -89,6 +89,7 @@ small, .muted, .task-meta { color: var(--muted); }
 small { font-weight: 400; }
 .task-meta { display: flex; flex-wrap: wrap; column-gap: 1.1rem; row-gap: .3rem; margin-bottom: .65rem; }
 .task-meta strong { color: var(--ink); }
+.role-reason { margin: 0 0 .65rem; color: var(--muted); }
 .run-duration { font-variant-numeric: tabular-nums; }
 .status-label { white-space: nowrap; padding: .2rem .55rem; background: var(--surface); font-size: .85rem; font-weight: 650; }
 .status-label[data-status="validating"], .status-label[data-status="failed"] { color: var(--accent-hover); }
@@ -129,6 +130,9 @@ label input, label textarea, label select { display: block; margin-top: .3rem; w
 .file-actions, .review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
 .preview { margin-block: .55rem; }
 .preview pre { max-height: 20rem; overflow: auto; background: var(--surface); padding: .6rem; }
+.diff [data-diff="added"] { background: #e8f4ec; color: #155734; }
+.diff [data-diff="removed"] { background: #fbe9ed; color: #8d1737; }
+.diff [data-diff="header"] { color: #3d526b; font-weight: 650; }
 .technical, .review { padding-block: .75rem; border-top: 1px solid var(--line); margin-top: .85rem; }
 .technical summary { cursor: pointer; }
 .technical code { overflow-wrap: anywhere; }
