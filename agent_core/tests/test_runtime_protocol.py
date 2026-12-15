@@ -327,8 +327,8 @@ class DiscoveryProtocolTests(unittest.TestCase):
 
     def test_partial_discovery_cannot_be_reported_as_protocol_success(self):
         gateway, tools, logs = DeliveryGateway(settings()), PublicDiscoveryTools(), []
-        with patch.object(gateway, "_sdk_request", side_effect=[response(PLAN), list_src(), response("Done"), response("Done")]):
+        with patch.object(gateway, "_sdk_request", side_effect=[response(PLAN), list_src(), response("Done"), response("Done"), response("Done")]):
             summary = run_probe(gateway, tools=tools, emit=logs.append)
         self.assertFalse(summary["protocol_ok"])
         self.assertFalse(summary["implementation_plan_observed"])
-        self.assertEqual(summary["error"], "analyst_prerequisites_not_met")
+        self.assertEqual(summary["error"], "execution_not_verified")

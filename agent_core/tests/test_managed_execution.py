@@ -2,11 +2,12 @@
 import json
 import unittest
 from unittest.mock import patch
-from agent_core.provider import GatewaySettings
+from agent_core.provider import GatewaySettings, ModelGateway, ModelReply
 from agent_core.runtime.budget import AgentError
+from agent_core.runtime.runner import AgentRuntime
 from agent_core.tests import test_coord07 as fixtures
 from agent_core.tests.test_coord07 import MemoryTools, discovery, write, SOURCE
-from agent_core.tests.runtime_support import response
+from agent_core.tests.runtime_support import response, settings
 from agent_core.runtime.execution import ExecutionController
 from agent_core.runtime.reading import ReadTracker
 from agent_core.agents.analyst.workflow import AnalystWorkflow
@@ -61,11 +62,69 @@ class ManagedExecutionTests(unittest.TestCase):
         self.assertEqual(sum(c.name == "run_command" for c in tools.calls), 2)
 
     def test_baseline_rewrite_is_not_implementation(self):
-        outcome, tools, gate, _, _ = self.execute([*discovery(), write(SOURCE), response("Done"), response("Done")])
+        outcome, tools, gate, _, _ = self.execute([*discovery(), write(SOURCE), response("Done"), response("Done"), response("Done")])
         self.assertFalse(outcome.succeeded)
-        self.assertEqual(outcome.error, 'analyst_prerequisites_not_met')
+        self.assertEqual(outcome.error, 'execution_not_verified')
         self.assertEqual(gate.calls, 0)
         self.assertFalse(any(c.name == "run_command" for c in tools.calls))
+
+    def test_premature_final_can_recover_with_source_edit(self):
+        outcome, tools, gate, sdk, _ = self.execute([
+            *discovery(), response("Done"), write(), response("Report")])
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(outcome.metrics["corrections"], 1)
+        self.assertEqual(gate.calls, 1)
+        self.assertIn("execution_not_verified", json.dumps(sdk.call_args_list[8].args[0]))
+        self.assertEqual(sum(c.name == "write_file" and c.args["path"] == "src/analyze.py"
+                             for c in tools.calls), 1)
+
+    def test_negative_gate_then_premature_final_still_repairs(self):
+        from agent_core.tests.runtime_support import Gate
+        gate = Gate([GateReceipt("negative", "a" * 64, (Check("trusted_verification", False),)),
+                     GateReceipt("positive", "b" * 64, (Check("trusted_verification", True),))])
+        outcome, tools, gate, sdk, _ = self.execute([
+            *discovery(), write(), response("Done"), write(SOURCE + "# second revision\n"),
+            response("Report")], gate=gate)
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(gate.calls, 2)
+        self.assertEqual(outcome.metrics["repairs"], 1)
+        self.assertEqual(outcome.metrics["corrections"], 1)
+        self.assertIn("Inspect candidate changes", json.dumps(sdk.call_args_list[9].args[0]))
+
+    def test_malformed_tool_arguments_are_rejected_before_port(self):
+        malformed = response(name="write_file", args={"path": "src/analyze.py"})
+        outcome, tools, gate, sdk, _ = self.execute([
+            *discovery(), malformed, write(), response("Report")])
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(gate.calls, 1)
+        self.assertEqual(outcome.metrics["corrections"], 1)
+        self.assertIn("expected_arguments", json.dumps(sdk.call_args_list[8].args[0]))
+        self.assertEqual(sum(c.name == "write_file" and c.args["path"] == "src/analyze.py"
+                             for c in tools.calls), 1)
+
+    def test_alternative_gateway_non_object_arguments_never_dispatch(self):
+        gateway, tools = ModelGateway(settings()), MemoryTools()
+        replies = iter([*discovery(), write(), response("Report")])
+        original = gateway.complete
+        calls = 0
+        def complete(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 8:
+                return ModelReply({"role": "assistant", "content": "",
+                    "function_call": {"name": "write_file", "arguments": []}},
+                    ToolCall("write_file", []))
+            return original(*args, **kwargs)
+        with patch.object(gateway, "_sdk_request", side_effect=replies), patch.object(
+                gateway, "complete", side_effect=complete):
+            from agent_core.tests.runtime_support import Gate
+            gate = Gate()
+            outcome = AgentRuntime(gateway).run(context(max_calls=30, max_repairs=2),
+                                                tools, lambda _: None, gate)
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(outcome.metrics["corrections"], 1)
+        self.assertEqual(sum(c.name == "write_file" and c.args["path"] == "src/analyze.py"
+                             for c in tools.calls), 1)
 
     def test_no_report_substitution_during_repair(self):
         report = response(name="write_file", args={"path": "reports/report.md", "content": "Passed"})
@@ -176,6 +235,7 @@ class ManagedExecutionTests(unittest.TestCase):
             ['Inspect and repair'], 'execution', {'error': 'command_failed'}, RunBudget(30, 1200), 16000)
         self.assertLess(context_bytes(rebuilt, []), 16000)
         self.assertTrue(diagnostic['history_reset'])
+        self.assertIn('runtime_context_reset', rebuilt[1]['content'])
         self.assertFalse(any(m['role'] == 'function' for m in rebuilt))
         self.assertIn('public requirement', json.dumps(rebuilt))
         self.assertIn('src/analyze.py', json.dumps(rebuilt))

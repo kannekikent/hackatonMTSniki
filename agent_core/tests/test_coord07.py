@@ -145,8 +145,8 @@ class Coord07Tests(unittest.TestCase):
 
     def test_edit_before_research_is_not_dispatched(self):
         outcome, tools, gate, sdk, _ = self.execute([response(PLAN), read("src/analyze.py"),
-            write(), response("Done"), response("Done")])
-        self.assertEqual(outcome.error, "analyst_prerequisites_not_met")
+            write(), response("Done"), response("Done"), response("Done")])
+        self.assertEqual(outcome.error, "execution_not_verified")
         self.assertFalse(any(c.name == "write_file" for c in tools.calls))
         self.assertEqual(gate.calls, 0)
         self.assertIn("research_required", json.dumps(sdk.call_args_list[-2].args[0]))
@@ -186,8 +186,8 @@ class Coord07Tests(unittest.TestCase):
     def test_failed_execution_never_finalizes(self):
         tools = MemoryTools()
         tools.always_fail.add("analyze")
-        outcome, tools, gate, sdk, events = self.execute([*discovery(), write(), command(), response("Passed"), response("Passed")], tools)
-        self.assertEqual(outcome.error, "analyst_prerequisites_not_met")
+        outcome, tools, gate, sdk, events = self.execute([*discovery(), write(), command(), response("Passed"), response("Passed"), response("Passed")], tools)
+        self.assertEqual(outcome.error, "execution_not_verified")
         self.assertEqual(gate.calls, 0)
         self.assertNotIn(SECRET, repr(events) + repr(outcome))
         self.assertNotIn(SECRET, json.dumps(sdk.call_args.args[0]))
