@@ -9,6 +9,16 @@ from agent_core.runtime.budget import AgentError, RunBudget
 
 
 class GeminiEgressTests(unittest.TestCase):
+    def test_missing_and_invalid_network_mode_never_open_a_client(self):
+        for mode in (None, "", "direct", "invalid"):
+            env = {} if mode is None else {"GEMINI_EGRESS_MODE": mode}
+            with self.subTest(mode=mode), patch.dict(os.environ, env, clear=True), patch("httpx.Client") as create:
+                with self.assertRaisesRegex(AgentError, "invalid_provider_configuration"):
+                    gemini_client("https://generativelanguage.googleapis.com/v1beta", "synthetic")
+                with self.assertRaisesRegex(AgentError, "invalid_provider_configuration"):
+                    wait_for_sota(None, None)
+            create.assert_not_called()
+
     def test_sota_uses_explicit_proxy_with_tls_verification(self):
         with patch.dict(os.environ, GEMINI_EGRESS_MODE="sota"), patch("httpx.Client") as create:
             gemini_client("https://generativelanguage.googleapis.com/v1beta", "synthetic")
