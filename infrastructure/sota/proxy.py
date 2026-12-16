@@ -60,6 +60,9 @@ async def tunnel(reader, writer, upstream, readiness):
             writer.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
             await writer.drain()
             return
+        # Only the local TLS monitor may probe while external clients are paused.
+        if not readiness.is_set() and writer.get_extra_info("peername")[0] != "127.0.0.1":
+            raise OSError("Proxy disconnected")
         host, port, tls = upstream
         remote, peer = await asyncio.wait_for(asyncio.open_connection(host, port, ssl=tls, limit=8192), 3)
         peer.write(REQUEST)

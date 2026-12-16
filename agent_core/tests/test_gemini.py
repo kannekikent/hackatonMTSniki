@@ -55,6 +55,7 @@ class GeminiTests(unittest.TestCase):
     def test_gateway_counts_429_503_and_timeout_before_success(self):
         with TemporaryDirectory() as root, patch.dict(os.environ, {
             "AGENT_PROVIDER": "gemini", "GEMINI_API_KEY": "synthetic", "GEMINI_MODEL": "gemini-4-hydrogen",
+            "GEMINI_EGRESS_MODE": "sota",
             "GEMINI_QUOTA_PATH": str(Path(root) / "rates"), "GEMINI_RPD": "10", "GEMINI_RPM": "20",
             "GEMINI_TPM": "100000", "GEMINI_INITIAL_USED": "0", "GEMINI_INITIAL_DAY": "2026-01-01",
         }):
@@ -74,14 +75,12 @@ class GeminiTests(unittest.TestCase):
                             "promptTokenCount": 3, "candidatesTokenCount": 2, "thoughtsTokenCount": 1,
                             "totalTokenCount": 6}})
 
-                create_client = httpx.Client
-                def client(**kwargs):
-                    return create_client(transport=httpx.MockTransport(respond), **kwargs)
-
                 budget = RunBudget(3, 10, clock=lambda: clock[0],
                                    sleeper=lambda duration: clock.__setitem__(0, clock[0] + duration))
                 gateway = ModelGateway(GatewaySettings.from_env())
-                with patch("agent_core.provider.gemini.httpx.Client", side_effect=client):
+                client = httpx.Client(base_url=gateway.settings.base_url, transport=httpx.MockTransport(respond))
+                with patch("agent_core.provider.gemini.gemini_client", return_value=client), \
+                        patch("agent_core.provider.gemini.wait_for_sota"):
                     reply = gateway.complete([{"role": "user", "content": "Public fixture."}], [], role=None,
                                              budget=budget, emit=events.append, cancelled=lambda: False)
                 gateway.close()
