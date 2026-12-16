@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import httpx
 
+from agent_core.provider.gemini_egress import gemini_client, wait_for_sota
 from agent_core.runtime.budget import AgentError
 from agent_core.runtime.gemini_quota import GeminiQuota
 from contracts.types import ToolCall
@@ -147,12 +148,12 @@ class GeminiTransport:
     def __init__(self, settings):
         self.settings = settings
         self.quota = GeminiQuota()
-        self.client = httpx.Client(base_url=settings.base_url, verify=True, follow_redirects=False,
-                                  trust_env=False, headers={"x-goog-api-key": settings.credentials})
+        self.client = gemini_client(settings.base_url, settings.credentials)
 
     def admit(self, payload, budget, cancelled):
         if budget.attempts >= budget.max_calls:
             raise AgentError("max_calls_exceeded")
+        wait_for_sota(budget, cancelled)
         self.body = payload_from_runtime(payload)
         # Reserve a conservative input estimate. Settle to Google's input token count.
         estimate = len(json.dumps(self.body, ensure_ascii=False).encode("utf-8")) + 256

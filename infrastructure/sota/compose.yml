@@ -1,0 +1,45 @@
+services:
+  sota-vpn:
+    platform: linux/arm64
+    build: .
+    image: mts-b22-sota-proxy:local
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 24
+    networks: [model, upstream]
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ${B22_UPSTREAM_FILE:?private upstream file required}
+        target: /run/secrets/upstream
+        read_only: true
+    healthcheck:
+      test: [CMD, python, -I, -B, /app/proxy.py, health]
+      interval: 10s
+      timeout: 8s
+      retries: 2
+  sota-daemon:
+    profiles: [vendor-diagnostic]
+    platform: linux/arm64
+    image: python:3.11.18-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
+    entrypoint: [/kittend, --console, --state-dir, /state, --endpoint, /run/sota/kittend.sock]
+    network_mode: none
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - type: bind
+        source: ${B22_KITTEND_FILE:-/dev/null}
+        target: /kittend
+        read_only: true
+    tmpfs:
+      - /state:uid=65532,gid=65532,mode=0700
+      - /run/sota:uid=65532,gid=65532,mode=0700
+networks:
+  model:
+    name: mts-b22-sota-model
+    internal: true
+  upstream:
+    name: mts-b22-sota-upstream
