@@ -4,13 +4,16 @@ from dataclasses import dataclass
 import json
 import os
 import re
+import errno
+import socket
+import ssl
 import threading
 
 from gigachat import GigaChat
 from gigachat.api.chat import chat_sync
 from gigachat.exceptions import ResponseError
 from gigachat.models import Chat
-from httpx import HTTPError, TimeoutException, ConnectError, ReadError, RemoteProtocolError
+from httpx import HTTPError, HTTPStatusError, TimeoutException, ConnectError, ReadError, RemoteProtocolError
 from pydantic import ValidationError
 
 from contracts.types import Event, EventKind, Role, ToolCall
@@ -36,6 +39,9 @@ class ModelGateway:
     def __init__(self, settings: GatewaySettings):
         self.settings = settings
         self._client = None
+        self._openrouter = None
+        self._gemini = None
+        self._transport_retries_used = 0
         self._secrets = [settings.credentials]
         self._secrets.extend(value for name, value in os.environ.items()
                              if len(value) >= 8 and re.search(
@@ -63,6 +69,13 @@ class ModelGateway:
         return value
 
     def _sdk_request(self, payload: dict, timeout_s: float, budget, cancelled):
+        if self.settings.provider == "gemini":
+            return self._gemini.request(payload, timeout_s, budget, cancelled)
+        if self.settings.provider == "openrouter":
+            from .openrouter import OpenRouterTransport
+            if self._openrouter is None:
+                self._openrouter = OpenRouterTransport(self.settings)
+            return self._openrouter.request(payload, timeout_s, budget, cancelled)
         if self._client is None:
             self._client = GigaChat(
                 credentials=self.settings.credentials, scope="GIGACHAT_API_PERS",
@@ -102,6 +115,9 @@ class ModelGateway:
             if function_name is not None:
                 raise AgentError("invalid_model_request")
             payload["function_call"] = "none"
+        if self.settings.provider == "openrouter":
+            from .openrouter import payload_from_runtime
+            payload = payload_from_runtime(payload)
         try:
             payload = self.sanitize(payload)
             encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False)
@@ -110,7 +126,7 @@ class ModelGateway:
         size = len(encoded.encode("utf-8"))
         categories = {name: sum(len(json.dumps(m, ensure_ascii=False).encode("utf-8"))
                                 for m in messages if m.get("role") == name)
-                      for name in ("system", "user", "assistant", "function")}
+                      for name in ("system", "user", "assistant", "function", "tool")}
         categories["functions"] = len(json.dumps(functions, ensure_ascii=False).encode("utf-8"))
         if size > self.settings.max_context_bytes:
             try:
@@ -120,14 +136,22 @@ class ModelGateway:
                 raise AgentError("event_sink_failed") from None
             raise AgentError("context_limit_exceeded")
         payload = json.loads(encoded)
-        for retry in range(self.settings.max_retries + 1):
+        standard_retries_used = 0
+        for retry in range(self.settings.max_retries + self.settings.max_transport_retries_total + 1):
             while not _MODEL_LOCK.acquire(timeout=min(0.1, budget.check(cancelled))):
                 pass
             response = None
             error = None
             http_status = None
+            retry_after_s = 0.0
+            transport_retryable = False
             started = budget.clock()
             try:
+                if self.settings.provider == "gemini":
+                    from .gemini import GeminiTransport
+                    if self._gemini is None:
+                        self._gemini = GeminiTransport(self.settings)
+                    self._gemini.admit(payload, budget, cancelled)
                 remaining = budget.reserve(cancelled)
             except Exception:
                 _MODEL_LOCK.release()
@@ -135,16 +159,27 @@ class ModelGateway:
             try:
                 response = self._sdk_request(payload, min(remaining, self.settings.request_timeout_s),
                                              budget, cancelled)
-            except ResponseError as exc:
-                status = exc.status_code
+            except (ResponseError, HTTPStatusError) as exc:
+                status = exc.response.status_code if isinstance(exc, HTTPStatusError) else exc.status_code
                 http_status = status if type(status) is int and 100 <= status <= 599 else None
+                quota_exhausted = getattr(exc, "daily_quota_exhausted", False) is True
                 code = {401: "authentication_failed", 403: "access_denied",
                         429: "rate_limited"}.get(status, "api_error")
                 error = AgentError(code)
-                retryable = status == 429 or 500 <= status <= 599
-            except (TimeoutException, TimeoutError):
+                retryable = not quota_exhausted and (status == 429 or 500 <= status <= 599)
+                if isinstance(exc, HTTPStatusError):
+                    try:
+                        delay = float(exc.response.headers.get("Retry-After", "0"))
+                        if 0 <= delay <= 120:
+                            retry_after_s = delay
+                    except ValueError:
+                        pass
+            except (TimeoutException, TimeoutError) as exc:
                 error = AgentError("timeout")
-                retryable = False
+                retryable = self.settings.provider == "gemini" and isinstance(exc, TimeoutException)
+                # HTTPX timeouts are transport failures. Application/budget timeouts
+                # are never retried. The latter also fail budget.check below.
+                transport_retryable = self._transient_transport(exc)
             except (ValidationError, json.JSONDecodeError):
                 error = AgentError("invalid_model_response")
                 retryable = False
@@ -155,6 +190,7 @@ class ModelGateway:
                 emit(Event(EventKind.STATUS, "Provider transport category", {"transport_category": category}))
                 error = AgentError("transport_or_tls_error")
                 retryable = False
+                transport_retryable = self._transient_transport(exc)
             except AgentError as exc:
                 error = exc
                 retryable = False
@@ -177,18 +213,51 @@ class ModelGateway:
             budget.check(cancelled)
             if error is None:
                 return self._decode(response)
-            if not retryable or retry == self.settings.max_retries:
+            transport_retry = (transport_retryable and
+                               self._transport_retries_used < self.settings.max_transport_retries_total)
+            standard_retry = retryable and standard_retries_used < self.settings.max_retries
+            if not transport_retry and not standard_retry:
                 raise error from None
             if budget.attempts >= budget.max_calls:
                 raise AgentError("max_calls_exceeded")
-            budget.pause(self.settings.retry_backoff_s * (2 ** retry), cancelled)
+            budget.pause(max(retry_after_s, self.settings.retry_backoff_s * (2 ** retry)), cancelled)
+            if transport_retry:
+                self._transport_retries_used += 1
+            else:
+                standard_retries_used += 1
         raise AgentError("provider_error")
+
+    @staticmethod
+    def _transient_transport(exc):
+        chain = []
+        current = exc
+        while current is not None and len(chain) < 16:
+            chain.append(current)
+            current = current.__cause__ or current.__context__
+        # Certificate/TLS failures are not repaired by retrying and never weaken
+        # verification. No exception text is emitted to events.
+        if any(isinstance(item, ssl.SSLError) or any(word in str(item).lower()
+               for word in ("certificate", "ssl", "tls")) for item in chain):
+            return False
+        if isinstance(exc, (TimeoutException, ReadError, RemoteProtocolError)):
+            return True
+        if isinstance(exc, ConnectError):
+            transient = {errno.ECONNRESET, errno.ECONNREFUSED, errno.ETIMEDOUT,
+                         errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EPIPE, socket.EAI_AGAIN}
+            return any(isinstance(item, OSError) and item.errno in transient for item in chain)
+        return False
 
     @staticmethod
     def _token_count(value):
         return value if type(value) is int and value >= 0 else None
 
     def _decode(self, response) -> ModelReply:
+        if self.settings.provider == "gemini":
+            from .gemini import decode
+            return ModelReply(*decode(response, self.sanitize, self.settings.max_output_chars))
+        if self.settings.provider == "openrouter":
+            from .openrouter import decode
+            return ModelReply(*decode(response, self.sanitize, self.settings.max_output_chars))
         try:
             choice = response.choices[0]
             if choice.finish_reason in ("blacklist", "length"):
@@ -225,6 +294,12 @@ class ModelGateway:
             raise AgentError("invalid_model_response") from None
 
     def close(self):
+        if self._gemini is not None:
+            self._gemini.close()
+            self._gemini = None
+        if self._openrouter is not None:
+            self._openrouter.close()
+            self._openrouter = None
         if self._client is not None:
             self._client.close()
             self._client = None

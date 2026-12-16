@@ -22,6 +22,22 @@ WORKER_LOCK = 20917102
 CLAIM_LOCK = 20917103
 
 
+def provider_configured(project_id):
+    project_id = final_tasks().get(project_id, {}).get("project_id", project_id)
+    provider = os.environ.get("AGENT_PROVIDER", "gigachat")
+    if provider == "gemini":
+        return all(os.environ.get(name) for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_QUOTA_PATH"))
+    if provider == "openrouter":
+        model = os.environ.get("OPENROUTER_MODEL", "")
+        return bool(os.environ.get("OPENROUTER_API_KEY") and model.endswith(":free"))
+    if provider != "gigachat":
+        return False
+    model = os.environ.get("GIGACHAT_MODEL")
+    if project_id == "ads-analytics":
+        model = model or os.environ.get("GIGACHAT_MODEL_ANALYST")
+    return bool(os.environ.get("GIGACHAT_CREDENTIALS") and model)
+
+
 class LostLease(Exception):
     pass
 
@@ -300,10 +316,7 @@ def main():
 
                     if not supported_profile(executable, ROOT, family, FLOWS[family].role.value):
                         raise SystemExit("The trusted Agent Core profile for this C06 project is required.")
-                model = os.environ.get("GIGACHAT_MODEL")
-                if family == "ads-analytics":
-                    model = model or os.environ.get("GIGACHAT_MODEL_ANALYST")
-                if not os.environ.get("GIGACHAT_CREDENTIALS") or not model:
+                if not provider_configured(family):
                     raise SystemExit("Local provider credentials and model configuration required.")
                 sandbox = DockerSandbox(state)
                 sandbox.reap()
