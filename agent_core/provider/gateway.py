@@ -13,7 +13,7 @@ from gigachat import GigaChat
 from gigachat.api.chat import chat_sync
 from gigachat.exceptions import ResponseError
 from gigachat.models import Chat
-from httpx import HTTPError, HTTPStatusError, TimeoutException, ConnectError, ReadError, RemoteProtocolError
+from httpx import HTTPError, HTTPStatusError, TimeoutException, ConnectError, ProxyError, ReadError, RemoteProtocolError
 from pydantic import ValidationError
 
 from contracts.types import Event, EventKind, Role, ToolCall
@@ -189,7 +189,7 @@ class ModelGateway:
                             "protocol" if isinstance(exc, RemoteProtocolError) else "other")
                 emit(Event(EventKind.STATUS, "Provider transport category", {"transport_category": category}))
                 error = AgentError("transport_or_tls_error")
-                retryable = False
+                retryable = self.settings.provider == "gemini" and isinstance(exc, ProxyError)
                 transport_retryable = self._transient_transport(exc)
             except AgentError as exc:
                 error = exc
