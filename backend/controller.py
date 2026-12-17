@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import selectors
 import shutil
 import subprocess
@@ -16,6 +17,7 @@ from psycopg.types.json import Jsonb
 
 from contracts.types import AgentOutcome, EventKind, Role, RunContext, Status, ToolCall
 from failure_diagnostics import FailureDiagnostics, LOG as DIAGNOSTICS_LOG, maintain
+from final_tasks import final_tasks
 from gate import TrustedGate, prepare_publication
 from project_flow import ETL, FLOWS, ML, flow_for
 from runtime_diagnostics import AGENT_ERRORS, ROUTING_ERRORS, runtime_fields, runtime_status_fields
@@ -82,6 +84,14 @@ def routing_fields(data, *, limit_event=False):
 
 def usage_fields(data):
     safe = {}
+    model = data.get("model")
+    if os.environ.get("AGENT_PROVIDER") == "gemini" and model in (
+            "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"):
+        safe["model"] = model
+        tree = os.environ.get("GEMINI_SOFTWARE_TREE", "")
+        image = os.environ.get("GEMINI_WORKER_IMAGE", "")
+        if re.fullmatch(r"[a-f0-9]{40}", tree) and re.fullmatch(r"sha256:[a-f0-9]{64}", image):
+            safe.update(software_tree=tree, worker_image=image)
     if type(data.get("attempt")) is int and 1 <= data["attempt"] <= 1000:
         safe["attempt"] = data["attempt"]
     if type(data.get("ok")) is bool:
@@ -126,8 +136,8 @@ class RunGuard:
 
 def agent_env():
     return {key: value for key, value in os.environ.items()
-            if key.startswith("GIGACHAT_") or key in {
-                "AGENT_MAX_CONTEXT_BYTES", "AGENT_MAX_TOOL_RESULT_BYTES", "SSL_CERT_FILE",
+            if key.startswith(("GIGACHAT_", "OPENROUTER_", "GEMINI_")) or key in {"AGENT_PROVIDER",
+                "AGENT_MAX_CONTEXT_BYTES", "AGENT_MAX_TOOL_RESULT_BYTES", "AGENT_PREFETCH_PUBLIC_RESEARCH", "SSL_CERT_FILE",
                 "SSL_CERT_DIR", "PATH", "LANG", "TMPDIR",
             }} | {"PYTHONPATH": f"{ROOT}:{ROOT / 'backend'}", "PYTHONUTF8": "1",
                   "PYTHONDONTWRITEBYTECODE": "1"}
@@ -380,6 +390,10 @@ def real_tick(queue, state: Path, sandbox, stop, executable: Path, timeout: int,
     diagnostics = FailureDiagnostics(project_id)
     guard = RunGuard(queue, job, stop, timeout)
     try:
+        if os.environ.get("AGENT_PROVIDER") == "gemini":
+            spec = final_tasks().get(job.task.project_id)
+            if not spec or (job.task.title, job.task.description) != (spec["title"], spec["description"]):
+                raise RunInterrupted("unsupported_task")
         row = queue.db.execute("""
             SELECT * FROM mts.registered_projects WHERE project_id = %s
         """, (job.task.project_id,)).fetchone()
