@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { RunResult } from "./RunResult";
 import { api, resultsApi, type Run, type Project, type RunEvent, type Task } from "./api";
 import {
-  activeStatuses, durationLabel, eventLabel, eventTime, isFinalProject,
+  activeStatuses, assignmentReason, durationLabel, eventLabel, eventTime, isFinalProject,
   publishedStatuses, requestError, roleLabels, runError, statusLabels,
 } from "./demo";
 
@@ -173,6 +173,7 @@ export function TasksPanel() {
     document.getElementById("tab-" + next)?.focus();
   }
 
+  const roleReason = assignmentReason(events, run?.role ?? null);
   const sectionTasks = tasks.filter(item => belongsTo(item.project_id, section));
 
   return (
@@ -242,6 +243,7 @@ export function TasksPanel() {
                 ? "Ожидает назначения" : "Не назначена"}</strong></span>
               {run && <RunDuration key={task.run_id} run={run} active={activeStatuses.has(task.status)} />}
             </p>
+            {roleReason && <p className="role-reason"><strong>Причина назначения</strong> {roleReason}</p>}
             <div className="switcher" role="tablist" aria-label="Сведения о задаче">
               {(["activity", "result"] as const).map(item => (
                 <button key={item} type="button" id={"tab-" + item} role="tab" aria-selected={tab === item}

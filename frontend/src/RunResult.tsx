@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { readArtifact, resultsApi, type Artifact, type Grade, type Run, type Task } from "./api";
 import { requestError, statusLabels } from "./demo";
+import { diffChunks } from "./diff";
 
 const fileLabels = new Map([
   ["report.md", "Отчёт агента"],
@@ -34,6 +35,7 @@ export function RunResult({ task, run, onReviewed }: { task: Task; run: Run | nu
   const [gradeError, setGradeError] = useState("");
   const [artifactError, setArtifactError] = useState("");
   const [viewer, setViewer] = useState<{name: string; text: string} | null>(null);
+  const highlightedDiff = useMemo(() => viewer?.name === "changes.diff" ? diffChunks(viewer.text) : null, [viewer]);
   const [previewError, setPreviewError] = useState("");
   const [comment, setComment] = useState("");
   const [savedComment, setSavedComment] = useState("");
@@ -140,7 +142,9 @@ export function RunResult({ task, run, onReviewed }: { task: Task; run: Run | nu
       {viewer && <section className="preview" aria-label={viewer.name}>
         <div className="section-heading"><h4>{viewer.name}</h4>
           <button type="button" onClick={() => setViewer(null)}>Закрыть</button></div>
-        <pre tabIndex={0}>{viewer.text}</pre>
+        {highlightedDiff ? <pre className="diff" tabIndex={0}><code>
+          {highlightedDiff.map(({kind, text}, index) => <span key={index} data-diff={kind}>{text}</span>)}
+        </code></pre> : <pre tabIndex={0}>{viewer.text}</pre>}
       </section>}
     </section>
     {(commit || grade?.candidate_sha256 || !!grade?.checks.length) && <details className="technical">
