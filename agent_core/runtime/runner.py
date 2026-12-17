@@ -88,11 +88,14 @@ class AgentRuntime:
             corrections += 1
             latest_feedback = {"error": safe_code(code), "hint": correction_hint(code)}
             diagnose(code, recoverable=True, tool_name=tool_name)
+            schema = next((f["parameters"] for f in available if f["name"] == tool_name), None)
             messages.extend([
                 {"role": "assistant", "content": "The runtime rejected the preceding response before execution."},
                 {"role": "user", "content": json.dumps({"tool_feedback": {
                     "ok": False, "error": safe_code(code), "hint": correction_hint(code),
-                    "allowed_tools": [f["name"] for f in available]}}, ensure_ascii=False)},
+                    "allowed_tools": [f["name"] for f in available],
+                    "expected_arguments": schema if code == "invalid_tool_arguments" else None}},
+                    ensure_ascii=False)},
             ])
             return True
 
@@ -383,6 +386,11 @@ class AgentRuntime:
                     call = reply.call
                     result = None
                     dispatched = False
+                    if not isinstance(call.name, str) or not isinstance(call.args, dict):
+                        if correct("invalid_tool_arguments", messages, active_functions,
+                                   call.name if isinstance(call.name, str) else None):
+                            continue
+                        raise AgentError("invalid_tool_arguments")
                     if execution and call.name == "replace_source":
                         if patch_fallback_required:
                             raise AgentError("repeated_failed_patch")
@@ -534,11 +542,20 @@ class AgentRuntime:
                     return AgentOutcome(False, role, metrics=budget.metrics(), error="diagnostic_complete")
                 if workflow and (not workflow.ready() or (execution and execution.repair_required)):
                     workflow.blocked_finals += 1
-                    if workflow.blocked_finals >= 2:
-                        raise AgentError("analyst_prerequisites_not_met")
+                    if repairs + corrections >= max_repairs:
+                        raise AgentError("gate_failed" if execution and execution.repair_required and repairs else
+                                         "execution_not_verified")
+                    corrections += 1
+                    diagnose("execution_not_verified", recoverable=True)
+                    prerequisites = workflow.feedback()
+                    final_feedback = {"error": "execution_not_verified",
+                        "hint": "Finish the source change and required public verification before finalizing.",
+                        "prerequisites": prerequisites,
+                        "repair_required": bool(execution and execution.repair_required)}
+                    if not execution or not execution.repair_required:
+                        latest_feedback = final_feedback
                     messages.extend([reply.message, {"role": "user", "content":
-                        "Finalization rejected. A text claim is not execution evidence. Correct these public prerequisites: "
-                        + json.dumps(workflow.feedback())}])
+                        json.dumps(final_feedback, ensure_ascii=False)}])
                     continue
                 # The final report is a candidate edit and must precede the gate.
                 stage, phase = "report_write", "finalization"

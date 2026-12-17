@@ -5,7 +5,7 @@ import hashlib
 import unittest
 from unittest.mock import patch
 
-from contracts.types import ToolCall, ToolResult
+from contracts.types import Check, GateReceipt, ToolCall, ToolResult
 from agent_core.agents.engineer.workflow import EngineerWorkflow, PIPELINE
 from agent_core.provider import ModelGateway
 from agent_core.runtime.reading import ReadTracker
@@ -46,10 +46,10 @@ def write(text=SOURCE + '# implementation fixture\n'):
 
 
 class EngineerTests(unittest.TestCase):
-    def execute(self, replies, tools=None):
+    def execute(self, replies, tools=None, gate=None):
         ctx = context(max_calls=30, max_repairs=2)
         ctx = replace(ctx, task=replace(ctx.task, project_id='ads-etl', allowed_paths=('src/', 'artifacts/', 'reports/')))
-        tools, gate = tools or EngineerTools(), Gate()
+        tools, gate = tools or EngineerTools(), gate or Gate()
         gateway = ModelGateway(settings())
         with patch.object(gateway, '_sdk_request', side_effect=replies) as sdk:
             outcome = AgentRuntime(gateway).run(ctx, tools, lambda _: None, gate)
@@ -62,6 +62,28 @@ class EngineerTests(unittest.TestCase):
         self.assertEqual(gate.calls, 1)
         self.assertEqual([c.args['argv'][2:] for c in tools.calls if c.name == 'run_command'],
                          [PIPELINE, ['-m', 'unittest', 'discover', '-s', 'tests', '-v']])
+
+    def test_engineer_premature_final_and_malformed_call_recover(self):
+        malformed = response(name='write_file', args={'path': 'src/pipeline.py'})
+        result, tools, gate, sdk = self.execute([*sequence(), response('Done'), malformed,
+            write(), response('Report')])
+        self.assertTrue(result.succeeded)
+        self.assertEqual(result.metrics['corrections'], 2)
+        self.assertEqual(gate.calls, 1)
+        self.assertEqual(sum(c.name == 'write_file' and c.args['path'] == 'src/pipeline.py'
+                             for c in tools.calls), 1)
+        self.assertIn('expected_arguments', json.dumps(sdk.call_args_list[-1].args[0]))
+
+    def test_engineer_negative_gate_can_repair_after_early_final(self):
+        gate = Gate([GateReceipt('negative', 'a' * 64, (Check('trusted_verification', False),)),
+                     GateReceipt('positive', 'b' * 64, (Check('trusted_verification', True),))])
+        repaired = response(name='write_file', args={'path': 'src/pipeline.py',
+            'content': SOURCE + '# second revision\n'})
+        result, tools, gate, _ = self.execute([*sequence(), write(), response('Done'),
+            repaired, response('Report')], gate=gate)
+        self.assertTrue(result.succeeded)
+        self.assertEqual(gate.calls, 2)
+        self.assertEqual(result.metrics['repairs'], 1)
 
     def test_engineer_repair_is_shared_and_no_unchanged_reexecution(self):
         tools = EngineerTools()

@@ -23,6 +23,7 @@ def compact(messages, functions, workflow, task, plan, phase, feedback, budget, 
                     ("current_source", "public_test_context", "public_requirements")}
     preserved = [messages[0], {"role": "user", "content": json.dumps({
         "original_task_title": task.title, "original_task": task.description,
+        "runtime_context_reset": True,
         "public_acceptance": task.acceptance, "project_id": task.project_id,
         "implementation_plan": plan, "phase": phase,
         "runtime_prerequisites": workflow.feedback(),

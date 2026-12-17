@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from contracts.types import ToolCall, ToolResult
+from contracts.types import Check, GateReceipt, ToolCall, ToolResult
 from agent_core.agents.ml_engineer.workflow import MLWorkflow, TRAIN, PREDICT
 from agent_core.provider import ModelGateway
 from agent_core.runtime.reading import ReadTracker
@@ -58,10 +58,10 @@ def write():
 
 
 class MLTests(unittest.TestCase):
-    def execute(self, replies, tools=None, events=None):
+    def execute(self, replies, tools=None, events=None, gate=None):
         ctx = context(max_calls=30, max_repairs=2)
         ctx = replace(ctx, task=replace(ctx.task, project_id='ads-ml', allowed_paths=('src/', 'artifacts/', 'reports/')))
-        tools, gate = tools or MLTools(), Gate()
+        tools, gate = tools or MLTools(), gate or Gate()
         events = events if events is not None else []
         gateway = ModelGateway(settings())
         with patch.object(gateway, '_sdk_request', side_effect=replies) as sdk:
@@ -76,6 +76,28 @@ class MLTests(unittest.TestCase):
         commands = [c.args['argv'][2:] for c in tools.calls if c.name == 'run_command']
         self.assertEqual(commands, [TRAIN, PREDICT, ['-m', 'unittest', 'discover', '-s', 'tests', '-v']])
         self.assertFalse(any('test_labels' in str(c.args) for c in tools.calls))
+
+    def test_ml_premature_final_and_malformed_call_recover(self):
+        malformed = response(name='write_file', args={'path': 'src/features.py'})
+        result, tools, gate, sdk = self.execute([*sequence(), response('Done'), malformed,
+            write(), response('Report')])
+        self.assertTrue(result.succeeded)
+        self.assertEqual(result.metrics['corrections'], 2)
+        self.assertEqual(gate.calls, 1)
+        self.assertEqual(sum(c.name == 'write_file' and c.args['path'] == 'src/features.py'
+                             for c in tools.calls), 1)
+        self.assertIn('expected_arguments', json.dumps(sdk.call_args_list[-1].args[0]))
+
+    def test_ml_negative_gate_can_repair_after_early_final(self):
+        gate = Gate([GateReceipt('negative', 'a' * 64, (Check('trusted_verification', False),)),
+                     GateReceipt('positive', 'b' * 64, (Check('trusted_verification', True),))])
+        repaired = response(name='write_file', args={'path': 'src/features.py',
+            'content': SOURCE + '# second revision\n'})
+        result, tools, gate, _ = self.execute([*sequence(), write(), response('Done'),
+            repaired, response('Report')], gate=gate)
+        self.assertTrue(result.succeeded)
+        self.assertEqual(gate.calls, 2)
+        self.assertEqual(result.metrics['repairs'], 1)
 
     def test_ml_provenance_mismatch_never_reaches_gate(self):
         tools = MLTools()
