@@ -1,0 +1,49 @@
+flowchart LR
+  subgraph UserSide[Пользовательская зона]
+    U[Пользователь]
+    FE[React frontend]
+  end
+
+  subgraph Platform[Доверенный контур платформы]
+    API[FastAPI]
+    DB[(PostgreSQL\nзадачи · состояние · события)]
+    W[Доверенный worker]
+    AC[agent_core\nrouter · три роли · runtime]
+    GW[ModelGateway\nGigaChat SDK в main]
+    TP[ToolPort]
+    G[FinalGate\nнезависимая C06 проверка]
+    AR[Diff · отчёт · артефакты]
+  end
+
+  subgraph Provider[Внешний разрешённый сервис]
+    LLM[API модели]
+  end
+
+  subgraph Candidate[Изолированный контур кандидата]
+    SB[Docker Sandbox\nизменённый код и файлы задачи]
+  end
+
+  H[Решение человека]
+  U --> FE
+  FE --> API
+  API --> DB
+  DB --> W
+  W --> AC
+  AC --> GW
+  GW --> LLM
+  AC --> TP
+  TP --> SB
+  AC --> G
+  SB --> G
+  G --> DB
+  G --> AR
+  AR --> FE
+  DB --> FE
+  FE --> H
+
+  classDef accent fill:#fff1f2,stroke:#c8102e,color:#3b0711,stroke-width:2px
+  classDef trusted fill:#f3f4f6,stroke:#667085,color:#202939
+  classDef isolated fill:#fff7ed,stroke:#c2410c,color:#431407,stroke-width:2px
+  class U,H,FE,LLM accent
+  class API,DB,W,AC,GW,TP,G,AR trusted
+  class SB isolated
