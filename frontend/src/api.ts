@@ -30,11 +30,23 @@ export interface RunEvent {
   data: Record<string, unknown>;
 }
 
+export class ApiError extends Error {
+  code: string | null;
+
+  constructor(message: string, code: string | null) {
+    super(message);
+    this.code = code;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch("/api/v1" + path, { cache: "no-store", ...init });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(typeof body?.message === "string" ? body.message : `HTTP ${response.status}`);
+    throw new ApiError(
+      typeof body?.message === "string" ? body.message : `HTTP ${response.status}`,
+      typeof body?.code === "string" ? body.code : null,
+    );
   }
   return response.json();
 }
@@ -58,6 +70,8 @@ export const api = {
 
 export interface Run {
   role: "analyst" | "engineer" | "ml_engineer" | null;
+  started_at: string;
+  finished_at: string | null;
   status: TaskStatus;
   result: { commit_sha: string | null; receipt_id: string | null; error: string | null } | null;
 }
@@ -71,14 +85,6 @@ export interface Grade {
   passed: boolean;
   checks: { name: string; passed: boolean; detail: string }[];
   candidate_sha256: string;
-  execution?: {
-    case_order?: string[];
-    cases: Record<string, {
-      exit_code?: number;
-      phases?: Record<"train" | "predict", { exit_code: number }>;
-      state_source_case?: string | null;
-    }>;
-  };
 }
 
 function runPath(id: string) {

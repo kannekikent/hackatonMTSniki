@@ -35,14 +35,15 @@ function App() {
   }, []);
 
   return (
-    <main>
-      <h1>MTS Digital ML Team</h1>
-      <section aria-labelledby="health-heading">
-        <h2 id="health-heading">Состояние платформы</h2>
-        <p role="status" data-state={status}>{statusText[status]}</p>
-      </section>
+    <>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <span className="brand">MTS Digital ML Team</span>
+          <p role="status" data-state={status}>{statusText[status]}</p>
+        </div>
+      </header>
       <TasksPanel />
-    </main>
+    </>
   );
 }
 
