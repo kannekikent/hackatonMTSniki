@@ -17,6 +17,7 @@ class ReadTracker:
         self.files = {}
         self.incomplete = set()
         self.sampled = set()
+        self.sampled_content = {}
         self.sample_bytes = 0
         self.bounded_artifacts = set()
 
@@ -70,6 +71,7 @@ class ReadTracker:
             required = min(512, total) if has_pages else (512 if meta.get("truncated") else len(raw))
             if raw and len(raw) >= required and not clipped and call.args.get("offset", 0) == 0:
                 self.sampled.add(path)
+                self.sampled_content[path] = result.text
             return
         if clipped:
             self.incomplete.add(path)
